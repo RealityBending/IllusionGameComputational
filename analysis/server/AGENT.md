@@ -3734,8 +3734,17 @@ first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
   CPUs. Not on the a40 (zen3) nodes, which had CPUs idle: 2-4x slower puts a
   shard at 3-8 days, against `long`'s 8-day wall with nothing saved on a
   timeout. Not on `verylong` / `sussexneuro`: they can land on VH's CPUs
-  (3.10). The other variants (√D on VH, log D + √|S| on Ebbinghaus,
-  log(1 + d) on all three; `3_linearmodels.qmd`) have no registry entry yet.
+  (3.10).
+- **That is not the qmd's Müller-Lyer variant.** `3_linearmodels.qmd`, as
+  rendered on 2026-11-30 over the reliable subrange, names two variants per
+  illusion: the best (Müller-Lyer log(1 + d) and √|S|, Vertical-Horizontal √d
+  and |S|, Ebbinghaus √d and √|S|) and Weber's law (log(1 + d), |S|, on all
+  three). √|S| alone was the Müller-Lyer best on 2026-11-25, before the range
+  changed, and so was log d + √|S| on Ebbinghaus. The six are now in the
+  registry as `lin_ddm5best_<illusion>` and `lin_ddm5weber_<illusion>`
+  (checked locally: every entry codes the difference from -1 to 1 and the
+  strength from 0 to 1). The colleagues' instructions for them are the
+  "Second round" section of `lin_colleagues.md`.
 
 ---
 

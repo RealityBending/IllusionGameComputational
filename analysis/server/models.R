@@ -530,6 +530,60 @@ igc_models <- list(
     formula = igc_formulas$lin_ddm5,
     linear = c(igc_linear_ranges$Ebbinghaus,
                list(transform_difference = "identity", transform_strength = "identity"))
+  ),
+
+  # The two transformed variants of 3_linearmodels.qmd ("The predictors of
+  # each illusion", rendered 2026-11-30 over the reliable subrange), fitted
+  # after the untransformed models and compared with them on the data
+  # (2026-11-30):
+  #   - best:  the illusion's best transformation by the qmd's rule (more
+  #            linear on both the worst parameter and the mean of the five;
+  #            among those, the best worst parameter);
+  #   - weber: Weber's law, log(1 + difference), with |strength| as it is, the
+  #            same on all three illusions.
+  # lin_ddm5sqrt_mullerlyer above (sqrt(|S|) alone) is neither: it was the
+  # best on 2026-11-25, before the range became the reliable subrange.
+
+  lin_ddm5best_mullerlyer = list(
+    illusion = "MullerLyer",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$MullerLyer,
+               list(transform_difference = "log1p", transform_strength = "sqrt"))
+  ),
+
+  lin_ddm5weber_mullerlyer = list(
+    illusion = "MullerLyer",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$MullerLyer,
+               list(transform_difference = "log1p", transform_strength = "identity"))
+  ),
+
+  lin_ddm5best_verticalhorizontal = list(
+    illusion = "VerticalHorizontal",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$VerticalHorizontal,
+               list(transform_difference = "sqrt", transform_strength = "identity"))
+  ),
+
+  lin_ddm5weber_verticalhorizontal = list(
+    illusion = "VerticalHorizontal",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$VerticalHorizontal,
+               list(transform_difference = "log1p", transform_strength = "identity"))
+  ),
+
+  lin_ddm5best_ebbinghaus = list(
+    illusion = "Ebbinghaus",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$Ebbinghaus,
+               list(transform_difference = "sqrt", transform_strength = "sqrt"))
+  ),
+
+  lin_ddm5weber_ebbinghaus = list(
+    illusion = "Ebbinghaus",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$Ebbinghaus,
+               list(transform_difference = "log1p", transform_strength = "identity"))
   )
 )
 

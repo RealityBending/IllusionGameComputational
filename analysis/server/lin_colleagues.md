@@ -31,6 +31,48 @@ All commands run from `analysis/server/` in your clone of the repo, with the
 **GlobalProtect VPN connected**. On Windows, use Git Bash. `README.md` in the
 same folder is the full reference.
 
+## Second round (from 30 November): the transformed variants
+
+The untransformed models are done or running: Müller-Lyer (Ana) and
+Ebbinghaus (Dom) are fitted, and Vertical-Horizontal runs on Dom's account.
+Next come two transformed variants per illusion. They are the same model on
+the same trials, and differ only in how the two predictors are coded before
+they are rescaled (`models.R`, "The two transformed variants";
+`3_linearmodels.qmd`, "Transformations of Difficulty and Strength"):
+
+| model | illusion | difference | strength |
+| --- | --- | --- | --- |
+| `lin_ddm5best_mullerlyer` | Müller-Lyer | log(1 + d) | √\|S\| |
+| `lin_ddm5weber_mullerlyer` | Müller-Lyer | log(1 + d) | \|S\| |
+| `lin_ddm5best_verticalhorizontal` | Vertical-Horizontal | √d | \|S\| |
+| `lin_ddm5weber_verticalhorizontal` | Vertical-Horizontal | log(1 + d) | \|S\| |
+| `lin_ddm5best_ebbinghaus` | Ebbinghaus | √d | √\|S\| |
+| `lin_ddm5weber_ebbinghaus` | Ebbinghaus | log(1 + d) | \|S\| |
+
+Dom's message says which are yours. Follow steps 1-7 below with `<model>`
+your model, with these differences:
+
+- **Step 1.** After `git pull`, `./hpc models | grep lin_ddm5` must list the
+  six names above; if it does not, the pull did not bring them, so stop and
+  tell Dom. If you removed the three `hpc.local` lines after a fit in
+  November (step 7), add them back.
+- **Step 2.** Only if your account has no stanli 0.31.0 yet. If it has one,
+  `./hpc install-stanli` refuses (`already installed`), which is fine, but
+  run `./hpc push` all the same: the scripts have changed.
+- **Step 3.** Run the smoke test again, on one of your new models, even if
+  you ran one in November. Same checks, above all cogmod
+  `0.3.5 eb4c6a3...`.
+- **Step 4.** Two models are one command, `./hpc fit <model1>,<model2>`
+  with the same options: 128 of `long`'s 140 CPUs per user. If other jobs of
+  yours already hold CPUs on `long`, the tasks over 140 wait
+  (`QOSMaxCpuPerUserLimit`) and start by themselves later. **Expect a wait for
+  a node**: this round's seven models share the three zen5 nodes with
+  everyone else's jobs, so a task may be `PENDING` for several days. That is
+  expected. Do not drop `--constraint=amd_zen5` or change the partition: a
+  shard on the older nodes runs 2-4 times slower and can hit the 8-day limit.
+- **Step 6.** `<Illusion>` is `MullerLyer`, `VerticalHorizontal` or
+  `Ebbinghaus`, e.g. `predictions/lin_ddm5best_ebbinghaus_Ebbinghaus.rds`.
+
 ## 1. Update and settings (5 minutes)
 
 ```bash
