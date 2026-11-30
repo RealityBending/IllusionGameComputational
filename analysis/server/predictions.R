@@ -843,11 +843,21 @@ drift_pse <- function(m, by_term, levels) {
 
 # Everything, for one model -----------------------------------------------
 
-# lapply, forked over `cores` where forking exists
+# lapply, forked over `cores` where forking exists. A child killed by the
+# system (the OOM killer) leaves NULL in mclapply()'s result with only a
+# warning, so that warning is an error here: lin_ddm5_ebbinghaus's first
+# predict (11865176, 64G) lost convergence, ppc and curves that way and still
+# wrote its file and exited 0 (AGENT.md 6.19).
 par_lapply <- function(x, f, cores = 1) {
   if (cores > 1 && .Platform$OS.type != "windows") {
-    out <- parallel::mclapply(x, f, mc.cores = min(cores, length(x)),
-                              mc.preschedule = FALSE)
+    out <- withCallingHandlers(
+      parallel::mclapply(x, f, mc.cores = min(cores, length(x)), mc.preschedule = FALSE),
+      warning = function(w) {
+        if (grepl("did not deliver", conditionMessage(w))) {
+          stop("a forked job died without a result (out of memory?): ", conditionMessage(w),
+               call. = FALSE)
+        }
+      })
     failed <- vapply(out, inherits, logical(1), what = "try-error")
     if (any(failed)) stop(out[[which(failed)[1]]], call. = FALSE)
     out

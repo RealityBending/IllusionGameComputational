@@ -154,7 +154,7 @@ models <- list(
     # Its ELPD and curves are not even roughly meaningful. Listed so that the
     # tables show it was fitted and failed.
     "LNR" = "gam_lnr_ebbinghaus_Ebbinghaus",
-    "LNR-6" = "gam_lnr6_ebbinghaus_Ebbinghaus",  # 1 of 4 shards on the 2026-10-13 refit, with the gam_lnr_ebbinghaus adaptation failure (server/AGENT.md 4.10 C); refitting in stanli as 11819833 (2026-11-24, 6.13), which will be picked up from models_stanli/ once predicted
+    "LNR-6" = "gam_lnr6_ebbinghaus_Ebbinghaus",  # NOT CONVERGED: the stanli fit 11819833 (combined and predicted 2026-11-29, read from models_stanli/) has the gam_lnr_ebbinghaus adaptation failure, population Rhat 6.14 (server/AGENT.md 4.10 C, 6.13); its cmdstanr run of the 2026-10-13 refit never completed
     "DDM-4" = "gam_ddm4_ebbinghaus_Ebbinghaus",
     "DDM-5" = "gam_ddm5_ebbinghaus_Ebbinghaus",  # converged (cc831, uploaded 2026-11-16)
     "RDM" = "gam_rdm_ebbinghaus_Ebbinghaus",  # converged, cmdstanr refit 11698242 (combined 2026-11-27, 11846660; replaces its stanli stand-in)
@@ -1973,13 +1973,11 @@ summarise_fits <- function(preds, reference = retained_model) {
 # never adapted. This is read off the chains by hand, not computed
 # (server/AGENT.md 4.10 B and C, and the comments in `models` above).
 #
-# LNR-6 on Ebbinghaus has no combined fit in this generation (cogmod 0.3.5,
-# 1500 warmup + 1000 draws): three of its four jobs ran into the 8-day limit,
-# and were not rerun because the one that finished had the adaptation failure
-# of LNR on that illusion. The complete fit of it that exists is of the
-# generation before (cogmod 0.3.4, 1000 + 500), archived at the 2026-10-13
-# refit, and it failed in the same way (server/AGENT.md 4.10 C and 6.5). See
-# `earlier_fits` below for what the figure takes from it.
+# LNR-6 on Ebbinghaus is the stanli fit of this generation (11819833,
+# combined 2026-11-29; server/AGENT.md 6.13): its cmdstanr run had three of
+# its four jobs run into the 8-day limit (6.5). It has the adaptation failure
+# of LNR on that illusion, as did the complete cmdstanr fit of the generation
+# before (4.10 C).
 failures <- c(
   "LNR-6 MullerLyer" = "2 modes (4:4)", "RDM-5 MullerLyer" = "2 modes (6:2)",
   "LBA MullerLyer" = "2 modes (6:2)", "RDM-5 VerticalHorizontal" = "2 modes (6:2)",
@@ -1988,7 +1986,9 @@ failures <- c(
 )
 
 # A model with no complete fit in this generation, but one in the generation
-# before: its convergence cell is filled from that fit, and marked. Nothing
+# before: its convergence cell is filled from that fit, and marked. Since the
+# stanli LNR-6 Ebbinghaus fit was predicted (2026-11-29) no cell uses this:
+# it applies only where a model has no results of this generation. Nothing
 # else can be taken from it. That fit is of other data (the block exclusions
 # changed on 2026-10-12: 320,144 trials against 316,487), with other priors
 # (cogmod 0.3.4) and a shorter run, so its ELPD cannot be set against DDM-5's

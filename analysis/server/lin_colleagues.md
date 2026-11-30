@@ -142,8 +142,16 @@ shards are never refitted.
 
 ```bash
 ./hpc combine <model>      # prints a job number; adds loo, about an hour
-./hpc predict <model> --dependency=afterok:<that job number> --partition=short
+./hpc predict <model> --dependency=afterok:<that job number> --mem=512G
 ```
+
+The `--mem=512G` matters: at the default 64G, Dom's Ebbinghaus predict lost
+three of its parts to the out-of-memory killer and still wrote its file and
+ended with status 0 (scripts pushed before 2026-11-30 do not catch it). It
+then peaked at 145 GiB, but the Müller-Lyer one went past 256G. In
+the predict log (`./hpc log <predict job number>`), all eight parts must be
+listed: `efficiency`, `convergence`, `loo`, `ppc`, `curves`, `heatmaps`,
+`isi`, `grouplevel`.
 
 When both have finished (`./hpc queue` is empty):
 
@@ -153,8 +161,9 @@ When both have finished (`./hpc queue` is empty):
 ```
 
 with `<Illusion>` `MullerLyer` or `VerticalHorizontal`, e.g.
-`predictions/lin_ddm5_mullerlyer_MullerLyer.rds`. Send Dom, through Sussex
-OneDrive, the prediction file (tens of MB) and the fit log. The analyses read
+`predictions/lin_ddm5_mullerlyer_MullerLyer.rds`. Send Dom, through
+MyAirBridge (or Sussex OneDrive), the prediction file (tens of MB) and the
+fit log. The analyses read
 only the prediction file. Leave the combined fit and the shards on the
 cluster: do not pull them, and Dom will say when they can go.
 

@@ -27,11 +27,12 @@ with `./hpc pull predictions`. The full fits hold some 70,000 participant-level
 parameters each, and were made with brms 2.21.0 (`server/AGENT.md` §3.9).
 
 ::: {.callout-warning}
-**For now this runs on the 50-participant tests of the Müller-Lyer and
-Vertical-Horizontal models** (untransformed, `server/AGENT.md` §6.15): the
-pipeline, not the results. Fifty participants estimate neither the variability
-between participants nor the reliability well, and the Ebbinghaus test is not
-predicted yet.
+**For now Ebbinghaus and Müller-Lyer are full fits** (every participant,
+since 2026-11-30, `server/AGENT.md` §6.19). Vertical-Horizontal is still the
+50-participant test (untransformed, §6.15), which estimates neither the
+variability between participants nor the reliability well: on that illusion,
+this is the pipeline, not the results. The analyses across illusions wait for
+all three full fits.
 :::
 
 ## Loading
@@ -54,18 +55,26 @@ data_path <- if (dir.exists("../data")) "../data/" else "data/"
 
 # The prediction file of the best linear model of each illusion: the variant
 # (untransformed or transformed, 3_linearmodels.qmd) that the comparison of
-# the fits retains. Until the full fits exist, the Müller-Lyer one is the
-# 50-participant test of 2026-11-25 (job 11841190, server/AGENT.md 6.15), in a
-# directory of its own (pulled with IGC_LOCAL_MODELS, server/hpc), untransformed
-# (the user's choice over the √|strength| test, 2026-11-25), and the
-# Vertical-Horizontal and Ebbinghaus ones the same test of those illusions. An
-# illusion with no file yet is left out.
+# the fits retains, untransformed (the user's choice over the √|strength| test,
+# 2026-11-25). The full fits (all participants, stanli NUTS, server/AGENT.md
+# 6.19) are pulled into models_stanli/predictions/
+# (`IGC_BACKEND=stanli ./hpc pull predictions/...`). An illusion whose full fit
+# is not there yet takes the 50-participant test of 2026-11-25 (6.15), in a
+# directory of its own (pulled with IGC_LOCAL_MODELS, server/hpc): Müller-Lyer
+# (job 11841190) and Vertical-Horizontal. The Ebbinghaus test was cancelled,
+# so Ebbinghaus has only its full fit (11851452). Müller-Lyer's full fit is
+# Ana's (asf25, 11853157). An illusion with no file yet is left out. As in
+# 3_linearmodels.qmd.
+stanli_path <- if (dir.exists("models_stanli")) "models_stanli/" else "analysis/models_stanli/"
 best_files <- c(
-  MullerLyer = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/lin_ddm5_mullerlyer_MullerLyer.rds"),
-  VerticalHorizontal = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/",
-                              "lin_ddm5_verticalhorizontal_VerticalHorizontal.rds"),
-  Ebbinghaus = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/lin_ddm5_ebbinghaus_Ebbinghaus.rds")
-)
+  MullerLyer = "lin_ddm5_mullerlyer_MullerLyer.rds",
+  VerticalHorizontal = "lin_ddm5_verticalhorizontal_VerticalHorizontal.rds",
+  Ebbinghaus = "lin_ddm5_ebbinghaus_Ebbinghaus.rds"
+) |>
+  map_chr(\(f) {
+    full <- paste0(stanli_path, "predictions/", f)
+    if (file.exists(full)) full else paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/", f)
+  })
 
 illusions <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal",
                Ebbinghaus = "Ebbinghaus")
@@ -474,8 +483,9 @@ empirical |>
 ```
 
 The indices are computed for every participant, but only those in a model
-(`grouplevel`, above) have parameters to compare them with: for now, the 50
-participants of each illusion's test.
+(`grouplevel`, above) have parameters to compare them with: for now, every
+participant on Ebbinghaus and Müller-Lyer (their full fits), and the 50 of
+the test on Vertical-Horizontal.
 
 ```{r}
 imap_dfr(grouplevel, \(g, ill) {
@@ -678,9 +688,10 @@ in two steps:
   illusions tests whether it holds on each illusion and across illusions,
   and gives each participant a score on each dimension, illusion by illusion.
 
-On the 50-participant tests this sets up the pipeline only. EGA and its
-bootstraps are unstable at that size, and the cross-illusion analyses need
-the same participants in every model, which only the full fits will have.
+On the 50-participant test (Vertical-Horizontal, for now) this sets up the
+pipeline only: EGA and its bootstraps are unstable at that size. Ebbinghaus
+and Müller-Lyer are their full fits. The cross-illusion analyses need the
+same participants in every model, which only the full fits will have.
 
 ```{r}
 # Unique Variable Analysis: the weighted topological overlap above which two

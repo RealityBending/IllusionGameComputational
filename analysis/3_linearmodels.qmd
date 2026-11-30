@@ -44,20 +44,27 @@ data_path <- if (dir.exists("../data")) "../data/" else "data/"
 
 # The prediction files of Study 2's linear models, per illusion. They are made
 # on the cluster from the combined fits (`./hpc combine`, `./hpc predict`, then
-# `./hpc pull predictions`), like Study 1's, and never computed here. Until the
-# full fits exist, the Müller-Lyer one is the 50-participant test of 2026-11-25
-# (job 11841190, the coding without a gap, server/AGENT.md 6.15), in a
-# directory of its own (pulled with IGC_LOCAL_MODELS, server/hpc). The test of
-# 2026-11-24, with the gap, is in test_lin_ddm5_20261124_nutpie/ (6.14). The
-# Vertical-Horizontal one is the same test (submitted 2026-11-25), and the
-# Ebbinghaus one too (submitted 2026-11-26), in the same directory. An illusion
-# with no file yet is left out.
+# `./hpc pull predictions`), like Study 1's, and never computed here. The full
+# fits (all participants, stanli NUTS, server/AGENT.md 6.19) are pulled into
+# models_stanli/predictions/ (`IGC_BACKEND=stanli ./hpc pull predictions/...`).
+# An illusion whose full fit is not there yet takes the 50-participant test of
+# 2026-11-25 (the coding without a gap, 6.15), in a directory of its own
+# (pulled with IGC_LOCAL_MODELS, server/hpc): Müller-Lyer (job 11841190) and
+# Vertical-Horizontal. The test of 2026-11-24, with the gap, is in
+# test_lin_ddm5_20261124_nutpie/ (6.14). The Ebbinghaus test was cancelled, so
+# Ebbinghaus has only its full fit (11851452). Müller-Lyer's full fit is Ana's
+# (asf25, 11853157), its prediction file sent by MyAirBridge on 2026-11-30. An
+# illusion with no file yet is left out.
+stanli_path <- if (dir.exists("models_stanli")) "models_stanli/" else "analysis/models_stanli/"
 linear_files <- c(
-  MullerLyer = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/lin_ddm5_mullerlyer_MullerLyer.rds"),
-  VerticalHorizontal = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/",
-                              "lin_ddm5_verticalhorizontal_VerticalHorizontal.rds"),
-  Ebbinghaus = paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/lin_ddm5_ebbinghaus_Ebbinghaus.rds")
-)
+  MullerLyer = "lin_ddm5_mullerlyer_MullerLyer.rds",
+  VerticalHorizontal = "lin_ddm5_verticalhorizontal_VerticalHorizontal.rds",
+  Ebbinghaus = "lin_ddm5_ebbinghaus_Ebbinghaus.rds"
+) |>
+  map_chr(\(f) {
+    full <- paste0(stanli_path, "predictions/", f)
+    if (file.exists(full)) full else paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/", f)
+  })
 
 illusions <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal",
                Ebbinghaus = "Ebbinghaus")
@@ -910,8 +917,9 @@ are population-level predictions at the same points (`compute_curves()` in
 `server/predictions.R`), the linear model's at the centre of each study's ISI
 window. With strength coded as its absolute value and its side, the linear
 model's curves are two half-lines, one per side, which meet at zero strength.
-For now these are tests on 50 participants, of Müller-Lyer and
-Vertical-Horizontal (`server/AGENT.md` §6.15); Ebbinghaus has none yet.
+Ebbinghaus and Müller-Lyer are their full fits, on every participant
+(`server/AGENT.md` §6.19). Vertical-Horizontal is still the test on 50
+participants (§6.15), until its full fit comes in.
 
 Each illusion is drawn over its reliable predictor space: DDM-5 over all of
 it, and a linear model over the range it was fitted on, so that a model fitted
@@ -1095,10 +1103,10 @@ starting point runs from 0 at the error boundary to 1 at the correct one.
 
 The predictions are made on the cluster (`compute_isi_curves()` in
 `server/predictions.R`) and stored in the linear models' prediction files,
-since 2026-11-25. For now only the 50-participant tests of the Müller-Lyer
-and Vertical-Horizontal models have them (`server/AGENT.md` §6.15), whose
-studies are those their 50 participants come from: the study intercepts of the studies with few of them
-rest on little.
+since 2026-11-25. The Ebbinghaus and Müller-Lyer models' are from their full
+fits (`server/AGENT.md` §6.19). The Vertical-Horizontal one is still from the
+50-participant test (§6.15), whose studies are those its 50 participants come
+from: the study intercepts of the studies with few of them rest on little.
 
 ```{r}
 # The ISI predictions of the linear models that have them, with the ISI in
@@ -1160,18 +1168,22 @@ plot_isi <- function(curves, illusion) {
 for (ill in names(isi)) print(plot_isi(isi_curves, ill))
 ```
 
-In the 50-participant test (Müller-Lyer, 2026-11-25), the model reproduces
-the foreperiod effect of the data. The median RT of correct responses falls by
-about 30 ms over the first half of the window and then levels off, as in the
-table above. It does so mostly through the boundary separation, the one
-coefficient whose interval excludes zero (narrower at the end of the window
-than at its start), and the non-decision time, which is shortest about three
-quarters of the way through the window. The drift barely moves. With the
-narrower boundary, the error rate at the hardest stimulus rises by a few
-points, which the data do not show at the level of the whole study. The
+In its full fit (2026-11-30), the Müller-Lyer model reproduces the
+foreperiod effect of the data. The median RT of correct responses falls by
+30 to 60 ms over the first half of the window, more at the harder stimuli,
+and then levels off, as in the table above. It does so through the
+non-decision time, about 25 ms shorter by three quarters of the window, and
+the boundary separation, narrowest about two thirds of the way through: both
+have a linear and a quadratic term whose intervals exclude zero. The drift
+variability falls steadily over the window and the outlier proportion rises.
+The drift and the starting point barely move, and neither does the error
+rate. The 50-participant test (2026-11-25) had found the same shape but only
+the boundary's interval excluded zero, and its error rate at the hardest
+stimulus rose by a few points, which the full fit does not show. The
+Ebbinghaus model agrees, except for a slightly weaker drift and a starting
+point slightly closer to the correct boundary at the end of the window. The
 error-rate panels at the middle and easiest stimuli are simulation noise
-around rates of 1% and 0.2%. All of this rests on 50 participants, and the
-study intercepts on fewer still.
+around rates of 0.4% and 0.1%.
 
 The coefficients themselves, on each parameter's link scale, per unit of the
 coded ISI (0.25 s, half the window): the linear and the quadratic
@@ -1247,10 +1259,10 @@ save_figure <- function(plot, name, width, height) {
 
 DDM-5 (Study 1) and the linear models over it (Study 2), the figure that links
 the two studies. In the manuscript in the place of Study 1's figure of DDM-5
-(`study1_ddm5.png`, deleted 2026-11-25), as `@fig-study1-ddm5`. For now its
-Müller-Lyer and Vertical-Horizontal linear curves are the 50-participant
-tests, and Ebbinghaus has none: re-render this, then the manuscript, as the
-fits come in.
+(`study1_ddm5.png`, deleted 2026-11-25), as `@fig-study1-ddm5`. Its
+Ebbinghaus and Müller-Lyer linear curves are the full fits (since
+2026-11-30), and its Vertical-Horizontal ones still the 50-participant test:
+re-render this, then the manuscript, when that fit comes in.
 
 ```{r}
 #| fig-width: 7.2

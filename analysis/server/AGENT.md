@@ -2390,6 +2390,70 @@ finished shards' `REPORT` lines in `node_history.md`):
   VPN dropped). Running shards 3-4 sit within ~50 (-40,989 to -41,037).
   Shard 3 ~5.2 days to go against 6.3 left.
 
+**2026-11-28 ~09:05 (status check, `squeue` + `sacct` + logs, two
+connections): `gam_rdm5r_ebbinghaus` shard 3 (11698292_3, rtx-00) sampled
+to the end but FAILED reading its own CSVs**, 12 d 14 h in, at 04:42.
+Shard 4 had completed on 2026-11-23 (7 d 18 h). Both chains of shard 3
+reached 2500 / 2500 ("Both chains finished successfully"). Then
+`brm()` → `read_cmdstan_csv()` → `data.table::fread(cmd = ...)` died on
+`sh: /tmp/Rtmp18LAK9/file726a94bdd07b: No such file or directory`: the R
+session's temp directory in the node's `/tmp` was gone. That is a different
+failure from MullerLyer shard 2's `saveRDS` error on Lustre (5.3.1). The
+likely cause is a `/tmp` clean-up on the node after ~10 days, which only
+`sussexneuro` / `verylong` runs live long enough to meet. Not confirmed. The
+CSVs are intact in
+`models/stan_csv/gam_rdm5r_ebbinghaus_Ebbinghaus_3_11698292/`, so the shard
+is recoverable with `./hpc rebuild gam_rdm5r_ebbinghaus 3 11698292`, which
+was **submitted the same morning as 11860933** (`general`, 2 CPUs, 32G, 2 h;
+log `rebuild_gam_rdm5r_ebbinghaus_11860933_3.out`). **Done in ~2 min**
+(status 0, 09:12:59). It passed the sibling check against shard 1 (cogmod
+0.3.5 `eb4c6a3` on both) and saved `gam_rdm5r_ebbinghaus_Ebbinghaus_3.rds`.
+Its `REPORT` gives adapted step sizes 0.00568 / 0.00607. The file is 340 MB
+against ~289 MB for shards 1, 2 and 4; the reason is not checked, and the
+sibling check found no difference. The CSVs are kept. **Combine 11860965**
+(`general`, the defaults: 4 CPUs, 320G) was then submitted with no
+dependency: an `afterok` on a job that has already ended is refused ("Job
+dependency problem"). Behind it (`afterok:11860965`): **predict 11860966**
+(`short`, 1 h) and **priors 11860967** (`short`). At 09:20 the combine was
+`PENDING`, waiting for a 320G node.
+
+**`gam_rdm5r_ebbinghaus` combined, predicted and prior-checked
+(2026-11-28).** Combine 11860965 ran 09:48-11:04 on a40-02, with loo taking
+74.7 min in 2 blocks. Predict 11860966 took 1.1 min and priors 11860967
+0.3 min, both done by 11:06. All four shards are cogmod 0.3.5 and cmdstanr.
+**All 8 chains are in one mode**: `lp__` means -41,000 to -41,037 (sd
+107-118, largest gap 23), none frozen, 0 divergent. Step sizes are
+0.0055-0.0072. Six chains hit treedepth 10 on every draw; two never did
+(shard 2 chain 1, shard 4 chain 2) and one on 37%. So shard 1's max Rhat of
+1.45 was not a mode split. elpd_loo is -27,873.6 (SE 817.7), p_loo 10,364,
+with 370 rows (0.1%) at Pareto k > 0.7, 58 of them > 1. Priors: 36
+parameters, 1 conflict, 5 tail, 0 weak data. Population Rhat is not in the
+combine log; it is in the prediction file.
+
+**Pulled the same day** (one tar stream, md5 checked, modification times
+kept) into the laptop's `models/predictions/` and `models/priors/`. The
+prediction file records the combined fit's size (914,174,770). **Converged**:
+population Rhat max 1.01 (`sd_Participant__ndt_Intercept`), none of the 36
+above 1.01. Bulk ESS min 1,230, tail ESS min 1,742, `lp__` Rhat 1.01.
+Treedepth limit on 67% of draws. 41 of 13,213 parameters are above 1.01 and
+11 above 1.05, the worst a participant's `poutlier` offset at 1.23. So
+RDM-5r converged on Ebbinghaus and Müller-Lyer and split on
+Vertical-Horizontal. The paper does not use it (6.12).
+- **Trap:** `1_models.qmd` reads every file in `models/priors/` and takes
+  the model from the name with `^gam_[a-z]+[0-9]*`. That gives `gam_rdm5`
+  for `gam_rdm5r_…`, so the new priors file would be labelled a second
+  **RDM-5** Ebbinghaus fit. **Moved to the laptop's
+  `models/priors/variants/`** (user's choice, 2026-11-28), which the
+  non-recursive read skips, so `1_models.qmd` keeps the paper's 21 fits. The
+  cluster's `models/priors/` still holds the file, so **a later
+  `./hpc pull priors` brings it back**. Move it again after any such pull,
+  or pull single files (`./hpc pull priors/<name>.rds`).
+  The Müller-Lyer and Vertical-Horizontal RDM-5r prediction files (11846668
+  / 11846669) are on the cluster and not pulled. They have no priors files.
+  `2_modelcomparison.qmd` lists its models by name, so a prediction file
+  alone changes nothing there.
+
+
 **2026-11-25: `gam_rdm_verticalhorizontal` processed.** Shard 4 made the
 wall (saved 2026-11-24 16:53). Combined as 11838994 (43 min on
 general-01), predicted (11838997) and prior-checked (11839000) behind it,
@@ -2482,6 +2546,46 @@ not a Study 1 variant, so 6.12 does not rule it out.
   then supplies its convergence only). Then update the paper: Estimation
   (one fit sampled with stanli), the counts (21 fits, 20 completed, 13
   converged), the LNR-6 sentences under Convergence, and the note of Figure 2.
+- **2026-11-28: shard 1 done (07:35, 5,270 min, rtx-02), and it is the
+  expected 4.10 C failure.** `REPORT`: step size 0.000177, treedepth 9.99,
+  n_leapfrog 1021, 0.4% divergent, accept 0.89, **max Rhat 3.04**, min neff
+  ratio 0.001. At 09:00 the other shards were at 2400 (shard 2), 2000
+  (shard 3) and 2200 (shard 4) of 2500, 3.6-3.7 days into `verylong`'s 14.
+  **Shard 2 done at 11:39 (5,514 min), the same failure**: step 0.00037,
+  treedepth 9.99, 0.9% divergent, max Rhat 3.03. At 12:25 shards 3-4 were at
+  2100 and 2200-2300 of 2500.
+- **2026-11-29: shards 3 and 4 done, the same failure on all four.** Shard 4
+  at 11-28 20:06 (5,794 min): step 0.000242, treedepth 9.99, 0.7% divergent,
+  max Rhat 3.04. Shard 3 at 05:59 (6,524 min): step 0.000313, treedepth 9.97,
+  1.3% divergent, max Rhat 3.04. Min neff ratio 0.001 on every shard.
+  **Combine 11862333 and predict 11862334 (`afterok`) submitted** the same
+  day in one SSH connection, on the 0.25.0 library and runtime the shards
+  were sampled with. Checked first in that connection: the cluster's
+  `combine*`, `predict*`, `predictions.R` and `models.R` matched the repo
+  (md5, CRs stripped), the four shards were in `models_stanli/`, and none was
+  combined yet. **Both completed** (combine 50.5 min, ended 15:35; predict
+  1.7 min, ended 15:37): `models_stanli/combined/gam_lnr6_ebbinghaus_Ebbinghaus.rds`
+  (1.09 GB, 8,000 draws) and its 19.5 MB prediction file. The combine warned
+  of a frozen chain in shard 4 and of 5 chains more than 5 SDs of lp__ from
+  the others (separate modes), as the Rhat of 3 said it would. LOO: looic
+  64,559 (SE 1,624), Pareto k > 0.7 for 1.5% of the trials. **Pulled the
+  same day** with `IGC_BACKEND=stanli ./hpc pull
+  'predictions/gam_lnr6_ebbinghaus_*.rds'`, only that file: a bare `pull
+  predictions` would also bring the cluster's `lin_ddm5_*` files into
+  `analysis/models_stanli/predictions/`. **`2_modelcomparison.qmd`
+  re-rendered** the same day (clean, exit 0): of the paper's figures only
+  `study1_comparison.png` changed. Its LNR-6 Ebbinghaus cell now comes from
+  this fit, not from `earlier_fits` (no ‡): population R̂ **6.135** across
+  the 8 chains, "failed warmup"; ΔELPD from DDM-5 −13,272† ± 205; 4.0 days
+  per chain, 8.3 core-months. **The paper was updated the same day** and
+  `manuscript.pdf` re-rendered. Estimation now says this one fit is stanli, and
+  why. The Pareto-k range is 0.09-1.49%, the top being this fit. Figure 2's
+  note drops the ‡ and says this cell's cost is stanli's. Convergence gives
+  this fit (step 9e-5 to 4e-4, R̂ 6.14, one chain frozen) and the earlier
+  cmdstanr one (4.93) as the same failure on both samplers. The cost total is
+  now 21 fits, ~5,350 core-days, ~15 years (5,345 / 14.6 in the qmd's table).
+  The TODO is replaced by a comment with the job ids and diagnostics. Counts
+  unchanged: 13 of 21 converged.
 
 ### 6.14 Study 2: `lin_ddm5`, and a test in stanli 0.31.0 with nutpie (2026-11-24)
 
@@ -3467,6 +3571,171 @@ at the start. A library at another commit is rebuilt with
 max Rhat 2.14, 1,125 parameters. That is not a verdict on the model, since
 100 warmup iterations are far too few. It only shows that the NUTS path now
 initialises and samples.
+
+**Sent to the two colleagues on 2026-11-27**, after the repo was pushed: one
+fits `lin_ddm5_mullerlyer`, the other `lin_ddm5_verticalhorizontal`. Each got
+a short note and two prompts for the Claude agent that runs their HPC work.
+The first prompt covers steps 1-3 of `lin_colleagues.md` and stops after the
+smoke test for their go-ahead. It forbids `./hpc install cogmod` and
+`./hpc archive` and requires cogmod `eb4c6a3`. It submits step 4 exactly as
+written, changes `hpc.local` only, and deletes nothing. The second prompt
+covers steps 5-7: checks, combine and predict, the files to send. **Expect
+back:** `lin_ddm5_<illusion>_<Illusion>.rds` prediction files and fit logs
+through OneDrive, to go in `analysis/models_stanli/predictions/`.
+
+**Ebbinghaus resubmitted on 2026-11-27 (~14:20 UTC) as 11851452**, with the
+26 Nov command unchanged (stanli 0.31.0 NUTS, 4 tasks x 2 chains x 8 threads,
+1000 + 1000, `long`, zen5, 64G, 8 days, into `models_stanli/`). Checked first,
+in one connection: all 16 cluster scripts matched the repo (md5, CRs
+stripped), `models_stanli/` held no `lin_` shard, the 0.31.0 library and
+runtime were in place, and `dmm56` held `verylong` 64, `sussexneuro` 16 and
+`long` 0. All four tasks `PENDING (Priority)`, waiting for a zen5 node. The
+first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
+`stanli inits: one-element arrays: sd_2 ...`.
+
+**Status 2026-11-28 ~09:05.**
+
+- **Ebbinghaus (`dmm56`, 11851452).** Every running shard printed both of
+  the expected lines. Shard 1 (rtx-01, started 11-27 15:36) was at 700 / 600
+  of 2000 after 17.5 h, still in warmup. That is ~2.5 h per 100 iterations,
+  so it has ~1.5-2 days to go at that pace. Shards 2-3 (rtx-00, started
+  05:43 / 07:35) had printed iteration 1, and shard 4 was
+  `PENDING (Resources)`.
+- **Müller-Lyer (`asf25`, Ana).** Smoke test 11851423 passed (8.5 min).
+  Production is 11853157: all four tasks running on rtx-01 since 11-27
+  16:02-16:12, 17 h in. Its logs are not readable from `dmm56`.
+- **Vertical-Horizontal (`oc236`, Oliver).** stanli install 11853477 and
+  smoke test 11853480 were both done by 11-27 16:28. **No production fit
+  submitted**: nothing in `squeue` or `sacct` after the smoke test. The
+  first prompt stops there for a go-ahead.
+
+**2026-11-30.**
+
+- **Ebbinghaus (11851452) finished**: all four shards status 0, the last at
+  08:04. Wall 1d10h-2d02h per shard; per chain 17-26 h of warmup and 15-24 h
+  of sampling (the `.out` timing tables). Four shards of ~1.08 GB in
+  `models_stanli/`. Combine 11865175 (`general`, default 320G, with the
+  0.31.0 `IGC_STANLI_LIB` / `IGC_STANLI_RUNTIME`): 1h01, MaxRSS 177 GiB, of
+  which loo (2 blocks of 4,000 draws x 302,564 rows) 57.5 min. Every shard
+  cogmod 0.3.5 and stanli 0.31.0. **The 8 chains agree**: step size
+  0.0070-0.0092, no treedepth hits, divergences 0-0.2%, lp__ means within
+  ~30 of each other (sd ~230), none frozen. elpd_loo -14,271.6 (SE 763.1),
+  p_loo 18,041, Pareto k > 0.7 for 0.7% of the rows (477 above 1).
+- **The first predict, 11865176 (`short`, default 64G), ran out of
+  memory** (MaxRSS 64.0 GiB, 8.6 min) and **still wrote its file and exited
+  0**: three forked components (`convergence`, `ppc`, `curves`) were killed,
+  `mclapply()` left NULL for them with only the warning "3 parallel jobs did
+  not deliver results", and `par_lapply()` checked only for `try-error`. Now
+  that warning is an error (`predictions.R`, pushed 2026-11-30). Re-run as
+  **11865977** with `--mem=256G` on `general`; `lin_colleagues.md` step 6
+  now gives `--mem=256G` too. **11865977: all eight components, 12.5 min,
+  MaxRSS 145 GiB**, 23.7 MB, pulled to `models_stanli/predictions/`
+  (`IGC_BACKEND=stanli ./hpc pull ...`, without `MSYS_NO_PATHCONV=1`, which
+  stops Git Bash converting scp's local path).
+- **Its convergence** (the prediction file's `convergence`): population
+  level max R̂ 1.04 (`sd_Participant__Strength`), 20 of 80 above 1.01, min
+  bulk ESS 169 (tail 345). Over all 67,815 parameters max R̂ 1.31 (one
+  participant's `poutlier` intercept), 6,212 above 1.01 and 193 above 1.05.
+  R̂ of lp__ 1.01, 5 divergent transitions (0.06%), no treedepth hits. Per
+  chain 11-20 ESS per hour.
+- **Müller-Lyer's predict (`asf25`) needs more than 256G.** Her 64G run
+  died at 52 GiB. Her 256G run, 11866007 (`short`, general-02, 11.7 min),
+  peaked at 237 GiB and lost one component, `curves`, to the OOM killer. It
+  wrote a 24.0 MB file and exited 0 all the same: her scripts predate the
+  `par_lapply()` fix. Re-run at `--mem=512G` (the user, 2026-11-30), and
+  `lin_colleagues.md` now says 512G. The curves are the dear part: far
+  beyond the README's 23-25 GB for DDM-4. Her four shards' REPORT lines: max
+  Rhat 1.06-1.11, min neff_ratio ~0.01, 36-43 h each. That is better than
+  Ebbinghaus's per shard (max Rhat 1.45-1.65, min neff_ratio 0.002, n_leapfrog
+  511, treedepth 9, accept 0.91-0.93).
+- `3_linearmodels.qmd` re-rendered (and `paper/figures/study2_approximation.png`):
+  its Ebbinghaus column has the full fit; Müller-Lyer and
+  Vertical-Horizontal are still the 50-participant tests.
+- `4_reliability.qmd` re-rendered the same way (its `best_files` take a full
+  fit when pulled, as in `3_linearmodels.qmd`), 62 s. Ebbinghaus: 2,181
+  participants. Highest D-vour: boundary baseline .93, drift PSE .91, NDT
+  baseline .89, drift strength (incongruent) .83, (congruent) .80. The same
+  six effects pass .5 on every illusion as on the tests. EGA: 2 dimensions in
+  93% of resamples, item stability .93-1.00. The common 2-factor CFA on
+  Ebbinghaus converges but fits badly and is inadmissible (CFI .78, RMSEA
+  .28, SRMR .11). Not to be read before the other two full fits.
+- **Müller-Lyer (`asf25`, 11853157) finished** by 2026-11-29 11:00, all four
+  shards `COMPLETED`; not combined yet. Ana's agent runs steps 6-7 of
+  `lin_colleagues.md` and sends the prediction file and the logs through
+  MyAirBridge (not OneDrive).
+- **Vertical-Horizontal moves to `dmm56` (the user, 2026-11-30)**: `oc236`
+  had submitted nothing since the smoke test. Before submitting, in one
+  connection: the 16 cluster scripts matched the repo (md5, CRs stripped),
+  `models_stanli/` held no `lin_ddm5_verticalhorizontal` shard, `dmm56` held
+  nothing on `long`, and the three zen5 nodes had 40 / 88 / 66 CPUs idle.
+  Submitted as **11865178**, the 26 Nov command with
+  `lin_ddm5_verticalhorizontal` (stanli 0.31.0 NUTS, 4 x 2 chains x 8
+  threads, 1000 + 1000, `long`, zen5, 64G, 8 days). Oliver is not to submit
+  it too. All four tasks started within minutes (rtx-00, rtx-01 x2, rtx-02),
+  each printing `cogmod 0.3.5 eb4c6a3...`, `participants: 2202 rows:
+  309171` and the `stanli inits: one-element arrays` line.
+- `3_linearmodels.qmd` takes each illusion's full fit from
+  `models_stanli/predictions/` when its file is there, else the test.
+- **Müller-Lyer's prediction file arrived** (Ana, MyAirBridge, 18:51; md5
+  `4397aeb7...`), now in `models_stanli/predictions/`, with her logs in
+  `models_stanli/logs/` (gitignored). Combine 11865904 (12:09, loo 38 min),
+  predict **11866059 at 512G** (`general-01`, 11.3 min): all eight parts,
+  24.1 MB, cogmod 0.3.5, brms 2.21.0. 2,217 participants, 307,686 rows,
+  68,931 parameters. **It converged better than Ebbinghaus**: population max
+  R̂ 1.03 (`sd_Participant__sigmadrift_Difference:Strength`), 6 of 80 above
+  1.01, min bulk ESS 204 (tail 405). Over all parameters max R̂ 1.07 (one
+  participant's `ndt` intercept), 237 above 1.01 and 7 above 1.05. R̂ of
+  lp__ 1.006, 19 divergent (0.24%), no treedepth hits, step size
+  0.0073-0.0113, lp__ means within ~75 (sd ~235), none frozen. Per chain
+  15-25 ESS per hour. elpd_loo 54,899.5 (SE 809.4), p_loo 17,952, Pareto k >
+  0.7 for 0.5% of the rows (333 above 1).
+- `3_linearmodels.qmd` re-rendered with it (and the paper figure). The linear
+  curves follow DDM-5's outcomes closely; as in the 50-participant test, the
+  boundary and the drift variability have a deep V at zero strength at the
+  hard levels. Its ISI paragraph now describes the full fit: correct median
+  RT 30-60 ms faster over the first half of the window, through the NDT
+  (about 25 ms) and the boundary (both terms excluding zero), the drift
+  variability falling and the outlier proportion rising; drift, starting
+  point and error rate flat. The test's rise in errors at the hardest
+  stimulus is gone.
+- `4_reliability.qmd` re-rendered (72 s). Müller-Lyer D-vour: boundary
+  baseline .91, NDT baseline .86, drift PSE .83, strength (incongruent) .78,
+  boundary strength (incongruent) .75, drift baseline and difficulty x
+  strength (congruent) .73. Its boundary slopes are reliable (.68-.75) where
+  Ebbinghaus's are not (.21-.29). The six effects of the structure analysis
+  are unchanged: the 50-participant VH test is the lowest on most rows and
+  decides which effects pass. Correlation of the ML and Ebbinghaus matrices
+  .88 (2,178 shared participants). EGA: Müller-Lyer 2 dimensions in 100% of
+  resamples, Ebbinghaus now 98%. **UVA now removes 10 of 16 variables** (a
+  removal on any illusion applies to all), so the common structure is 6
+  variables. Pooled EGA: D1 = drift strength (incongruent), drift PSE, JND;
+  D2 = IES (incongruent), boundary baseline; NDT baseline in no dimension.
+  **The CFA does not converge on Müller-Lyer** and is inadmissible on
+  Ebbinghaus (now CFI .86, RMSEA .30, SRMR .12). A two-indicator D2 nearly
+  uncorrelated with D1 is empirically under-identified: on Müller-Lyer the
+  boundary loads 26.9 (standardised), with a residual variance of -720. JND
+  barely loads on D1 (.11). The boundary baseline correlates with the drift
+  strength too (-.46), so it would cross-load. To revisit with the full VH
+  fit, not before.
+- **Vertical-Horizontal at 19:10**: 9 h in, its chains at 200-400 of 2000
+  (warmup), the pace of Ebbinghaus (1d10h-2d02h per shard).
+- **The first transformed variant, `lin_ddm5sqrt_mullerlyer` (√|strength|),
+  submitted on `dmm56` as 11866770** (the user, 2026-11-30 ~19:15 UTC), the
+  26 Nov command with that model (stanli 0.31.0 NUTS, 4 x 2 chains x 8
+  threads, 1000 + 1000, `long`, zen5, 64G, 8 days, into `models_stanli/`).
+  Why this one: already in the registry, the answer to Müller-Lyer's V at
+  zero strength (6.15), and its 50-participant test sampled about twice as
+  fast as the untransformed one. Checked first, in one connection: the 16
+  cluster scripts matched the repo (md5, CRs stripped), `models_stanli/`
+  held no `sqrt` shard, the 0.31.0 library and runtime were in place.
+  Capacity: `dmm56` held `long` 64 (VH), so this takes it to 128 of 140, and
+  no third model fits on `long`. The zen5 nodes had 10 / 8 / 24 CPUs idle,
+  so all four tasks are `PENDING (Priority)` and most will wait for VH's
+  CPUs. Not on the a40 (zen3) nodes, which had CPUs idle: 2-4x slower puts a
+  shard at 3-8 days, against `long`'s 8-day wall with nothing saved on a
+  timeout. Not on `verylong` / `sussexneuro`: they can land on VH's CPUs
+  (3.10). The other variants (√D on VH, log D + √|S| on Ebbinghaus,
+  log(1 + d) on all three; `3_linearmodels.qmd`) have no registry entry yet.
 
 ---
 
