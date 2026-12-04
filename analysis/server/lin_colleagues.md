@@ -59,10 +59,18 @@ your model, with these differences:
 - **Step 2.** Only if your account has no stanli 0.31.0 yet. If it has one,
   `./hpc install-stanli` refuses (`already installed`), which is fine, but
   run `./hpc push` all the same: the scripts have changed.
-- **Step 3.** Run the smoke test again, on one of your new models, even if
-  you ran one in November. Same checks, above all cogmod
-  `0.3.5 eb4c6a3...`.
-- **Step 4.** Two models are one command, `./hpc fit <model1>,<model2>`
+- **Step 3: skip the smoke test.** Check cogmod instead, in one command:
+
+  ```bash
+  ./hpc sh 'grep -E "^(Version|RemoteSha):" /mnt/lustre/users/psych/<you>/cluster_R_libs/x86_64-pc-linux-gnu-library/4.3/cogmod/DESCRIPTION'
+  ```
+
+  (or the directory your `hpc.local` sets as `IGC_R_LIBS`). It must print
+  `Version: 0.3.5` and `RemoteSha: eb4c6a394a72b4e14108fcef00ab5c7c8e107ef3`.
+  Anything else: do not submit, and tell Dom.
+- **Step 4: submit straight away.** Once the fit starts, the first lines of
+  its `.out` (`./hpc log <job number>`) must show `cogmod 0.3.5 eb4c6a3...`
+  and `stanli inits: one-element arrays: ...`. Two models are one command, `./hpc fit <model1>,<model2>`
   with the same options: 128 of `long`'s 140 CPUs per user. If other jobs of
   yours already hold CPUs on `long`, the tasks over 140 wait
   (`QOSMaxCpuPerUserLimit`) and start by themselves later. **Expect a wait for

@@ -3745,6 +3745,43 @@ first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
   (checked locally: every entry codes the difference from -1 to 1 and the
   strength from 0 to 1). The colleagues' instructions for them are the
   "Second round" section of `lin_colleagues.md`.
+- **Both `dmm56` fits finished on 2026-12-02** (all shards status 0, ~1.1 GB
+  each in `models_stanli/`). VH 11865178: 1d11h-1d20h per shard, per-shard
+  max Rhat 1.43-1.69, min neff_ratio 0.002, step size 0.0096-0.0098,
+  divergences 0.1-0.2%, treedepth 9.00. That matches Ebbinghaus's per-shard
+  numbers, which combined fine. √|S| 11866770: shards 1-3 had max Rhat
+  1.13-1.22, step size 0.0079-0.0091 and 0-0.3% divergent. **Shard 4 did
+  not sample well**: 266 of 2,000 transitions divergent (13.3%), mean
+  treedepth 8.31 against 9.00 everywhere else, accept 0.82, max Rhat 2.195,
+  min neff_ratio 0.001. Its chain 2 took 31 h of warmup and 14 h of
+  sampling, where chain 1 took 20.6 h and 20.4 h, so chain 2 is probably the
+  bad one. The combine's per-chain diagnostics will show whether it sits in
+  a separate mode.
+- **Second round on the colleagues' accounts** (their `sacct`, 2026-12-04):
+  `best` VH (oc236, 11867137) finished 12-03, and `weber` ML and `weber` VH
+  (asf25, 11870728 / 11870729) finished 12-03 and 12-04. Neither is combined
+  yet. cc831 had submitted no `igc_` job since 11-30, so `best` / `weber`
+  Ebbinghaus have not started, and no account has submitted `best` ML.
+- **Combined and predicted on 2026-12-04** (the user's go-ahead), all in one
+  connection with the 0.31.0 `IGC_STANLI_LIB` / `IGC_STANLI_RUNTIME`
+  (`./hpc`'s default is still 0.25.0, which `combine_model.R` would refuse).
+  Commands generated offline by a copy of `./hpc`: combines 11900144 (VH)
+  and 11900145 (√|S|) on `general` at the default 320G; predict 11900146
+  (VH) at `--mem=512G`, `afterok:11900144`. No predict for √|S| until its
+  combine has shown what shard 4's chain 2 is.
+- **`lin_ddm5best_mullerlyer` (log(1 + d), √|S|) submitted on `dmm56` as
+  11900196** (the user, 2026-12-04 ~10:05 UTC), the 26 Nov command with that
+  model (stanli 0.31.0 NUTS, 4 x 2 chains x 8 threads, 1000 + 1000, `long`,
+  zen5, 64G, 8 days, into `models_stanli/`). Checked first, in one
+  connection: 15 of the 16 cluster scripts matched the repo. `models.R` was
+  the 2026-11-27 version, without the six `best` / `weber` entries, so
+  `dmm56` had not pushed since they were added. The difference was those 54
+  added lines only, so `./hpc push` could not touch the two running
+  combines. Also checked: no `lin_ddm5best` shard or CSV in
+  `models_stanli/`, the 0.31.0 library and runtime in place, and scratch
+  writable. The submission script refused to run unless the cluster's
+  `models.R` md5 matched the repo's. `dmm56` held nothing on `long` (64 of
+  140 now). zen5 idle CPUs at submission: rtx-00 6, rtx-01 38, rtx-02 40.
 
 ---
 
