@@ -429,6 +429,16 @@ lands on. To check one node for overlaps after a submission:
   echo "$j $(squeue -j $j -h -o "%u %P") $(scontrol -d show job $j | grep -oE "CPU_IDs=[^ ]+" | head -1)"; done'
 ```
 
+**Possibly fixed (2026-12-12).** `scontrol show partition` now gives
+`PreemptMode=OFF` on `long` and `verylong`, both `OverSubscribe=NO` and
+`PriorityTier=1`. The hub (`artemis.md`, Scheduling) still says
+`GANG,SUSPEND`, and October's overlaps may have come from that gang mode.
+A snapshot of every running job on rtx-00/01/02 at 14:12 UTC found no CPU
+held by two jobs. That covered ~160 jobs in `general`, `long` and
+`verylong`, four of them `verylong` jobs beside `long` ones. One snapshot
+is not proof: after placing a job on `verylong` or `sussexneuro` beside
+`long` ones, check its `CPU_IDs` with the command above.
+
 ---
 
 ## 4. Measurements
@@ -3209,8 +3219,8 @@ The `performance` documentation reads it as: above 0.75 strong, around 0.5
 use with caution, below 0.5 dominated by uncertainty. It is computed in the
 qmd, which also shows its two parts (the SD between participants and the mean
 MAD) and ranks the effects. Which model is "best" per illusion is
-`best_files` at the top of the qmd. For now that is the untransformed
-Müller-Lyer test, until the variants are compared on the full fits.
+`best_files` at the top of the qmd: `lin_ddm5weber_<illusion>` on all three
+since 2026-12-16 (`linear_model`, 6.19), the untransformed model before.
 
 On the test (50 participants, no meaning, for the record): the drift's
 incongruent strength slope was the most reliable effect (0.79), then the
@@ -3263,7 +3273,7 @@ clustering of the *absolute* correlations: `correlation::cor_sort(1 - abs(r),
 distance = "raw")` gives the order, and the signed matrix is shown in it.
 That was the user's request, the same day: the default distance, (1 − r) / 2,
 put strongly but negatively related variables far apart. It holds every model effect with a
-D-vour above `reliable_threshold` (0.5) and every empirical index, over the
+D-vour above `reliable_threshold` (0.5; 1/3 since 2026-12-10, 6.19) and every empirical index, over the
 participants who have both (Participant joined to the `grouplevel` Level).
 Its choices:
 - the correlations are Spearman's, since the RTs, IES, PSE and JND are
@@ -3340,7 +3350,8 @@ predicted).** Two changes to `4_reliability.qmd`:
   no longer shown.
 - *The same effects on every illusion*: `reliable_effects`, defined in the
   D-vour section, are the effects whose D-vour exceeds `reliable_threshold`
-  (0.5) on **every** illusion that has a model (bold in the table).
+  (0.5; 1/3 since 2026-12-10, 6.19) on **every** illusion that has a model
+  (bold in the table).
 - *One matrix per illusion*, of those effects and the 10 empirical indices,
   over that illusion's model's participants, centred within study per
   illusion. The matrices share one order: `cor_sort()` on 1 − |r| averaged
@@ -3782,6 +3793,746 @@ first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
   writable. The submission script refused to run unless the cluster's
   `models.R` md5 matched the repo's. `dmm56` held nothing on `long` (64 of
   140 now). zen5 idle CPUs at submission: rtx-00 6, rtx-01 38, rtx-02 40.
+- **The two Ebbinghaus variants moved from cc831 to `dmm56`** (the user,
+  2026-12-04 ~10:15 UTC): `lin_ddm5best_ebbinghaus` **11900237** and
+  `lin_ddm5weber_ebbinghaus` **11900238**, the same command, one `./hpc fit`
+  for both. Cathy must not submit them. The submission script checked
+  first that the cluster's `models.R` md5 matched the repo, that
+  `models_stanli/` held no shard of either model, and that neither was
+  queued on `dmm56`, `cc831`, `asf25` or `oc236`. Capacity: with `best` ML
+  this is 192 CPUs on `long` against the 140 per user, so 52 CPUs' worth of
+  tasks wait (`QOSMaxCpuPerUserLimit`) until `best` ML's shards finish.
+  Quota is not the binding limit, though: at 10:07 the zen5 nodes had
+  122 / 122 / 88 of 128 CPUs allocated, and rtx-00 717 of 734 GB of memory.
+  The next CPUs to free were another user's 96 CPUs of 8-hour `general`
+  jobs (~5 h left), then ~20 in 1.5-2 days and ~18 in ~3 days. Not on
+  `sussexneuro` (3.10) or on the zen3 / zen4 nodes (2-4x slower, against
+  the 8-day wall).
+- **Both combines finished on 2026-12-04** (status 0). VH 11900144 (7h20,
+  loo 436 min): the 8 chains agree (lp__ within 30 of each other for an
+  lp_sd of ~240, step 0.0088-0.0105, divergent <= 0.2%, no treedepth hits),
+  ELPD 10890.9 (SE 779.1), 0.9% of Pareto k > 0.7. √|S| ML 11900145: **shard
+  4's chain 2 is the bad one**: 26.5% divergent and lp__ -33071 against
+  -32517 to -32542 for the other seven, at a normal step size (0.0082).
+  2.2 lp_sd off, so it tripped neither the frozen nor the 5-SD warning in
+  `combine_model.R`: only its divergences show it. That combined file and
+  its ELPD (54627.2) include it, so neither is used, and it was not
+  predicted.
+- **√|S| ML shard 4 refitted as 11911484** (the user, 2026-12-05 ~13:20
+  UTC; task 4 only, same command as 11866770). A shard is two chains, so
+  chain 1, which was fine, is refitted too. stanli's seed is drawn afresh
+  per run (`fit_model.R`, "stanli seed"), so the refit does not replay the
+  bad chain. The bad shard was moved, not deleted, to
+  `models_stanli/old_20261202/` (its finishing date), out of reach of the
+  non-recursive scripts, since `file_refit = "never"` would otherwise reuse
+  it. One connection, a command generated offline by a copy of `./hpc`:
+  all 16 cluster scripts matched the repo (md5, CRs stripped), no fit of
+  the model was queued, the 0.31.0 library and runtime were in place.
+  Shard 4 took 41-45 h last time. It queues behind `best` ML shard 4 and
+  the eight Ebbinghaus tasks for zen5 CPUs (their estimated start: 12-07).
+  **When it is done**: move the current
+  `combined/lin_ddm5sqrt_mullerlyer_MullerLyer.rds` aside (date suffix),
+  recombine with the 0.31.0 variables, check that the 8 chains agree, then
+  predict at 512G.
+- **Status, 2026-12-05 ~10:40 UTC.** VH predict 11900146 is `PENDING
+  (Priority)` for a 512G node on `general`, estimated start 12-08 04:22.
+  `best` ML 11900196: shards 1-2 on rtx-01 since 12-04 10:01, sampling at
+  1100-1300 of 2000; shard 3 on rtx-02 since 12-05 02:25 (warmup 200);
+  shard 4 pending. Shard 1's chain 2 hit treedepth 10 on each of its first
+  100 draws, against a mean of ~9 elsewhere on these models: a step about
+  half the others', so slower; whether it is also wrong, the combine will
+  tell.
+- **Status, 2026-12-08 ~11:00 UTC** (`dmm56`'s queue empty, `sacct` and the
+  `REPORT` lines). VH predict 11900146 finished 12-06 21:13 (all 8 parts, 9.6
+  min), not pulled yet. √|S| ML shard 4's refit 11911484 finished 12-08 04:59
+  on rtx-01, clean (step 0.0087, divergent 0.2%, accept 0.92, max Rhat 1.38).
+  `best` ML 11900196: shard 2 clean (Rhat 1.23), **shard 1 is not**: 19.2%
+  divergent, accept 0.59, Rhat 1.95, the chain at treedepth 10 noted on 12-05.
+  `best` Ebbinghaus 11900237: shards 1-3 clean (Rhat 1.64-1.78, step
+  0.0093-0.0101, divergent <= 0.3%).
+- **Seven shards killed on artemis-rtx-02** (`best` ML 3-4, `best` Ebb 4,
+  `weber` Ebb 1-4). The five running there died at the same second,
+  2026-12-06 09:05:00, and the two `weber` tasks that took their place at
+  09:05:03 died 22 and 30 min later. Each one: `caught bus error`, `address
+  ... cause 'non-existent physical address'` in `stanli::sample_model()`,
+  exit 135. That is the signature of the 2026-10-21 bus error (6.6: a mapped
+  `libstanli.so` deleted under a running shard), but here the runtime was
+  not the cause: the same 0.31.0 library and runtime kept running on rtx-00
+  and rtx-01 (`best` Ebb 1-3 sampled through it), and every failure ran on
+  rtx-02 while no shard elsewhere failed. So something node-local on rtx-02
+  went missing under the processes (a `/tmp` clean-up, as in 6.11 on
+  2026-11-28, is the likeliest guess; not confirmed). rtx-02 was not drained
+  afterwards and other users' jobs there survived, so the scheduler keeps
+  using it.
+- **Recombine, predict and resubmit, 2026-12-08 ~11:15 UTC** (the user's
+  go-ahead; one connection, commands generated offline by a copy of `./hpc`,
+  0.31.0 `IGC_STANLI_LIB` / `IGC_STANLI_RUNTIME`). The script checked first
+  that all 16 cluster scripts matched the repo (md5, CRs stripped), the
+  0.31.0 library and runtime were in place, all four √|S| shards were there
+  with shard 4 newer than the combined file, no shard file existed for any
+  task to resubmit, nothing of these models was queued, and scratch was
+  writable. Then: the 12-04 combined file moved to
+  `combined/lin_ddm5sqrt_mullerlyer_MullerLyer_20261204.rds`, combine
+  **11944866** (`general`, 320G), predict **11944867** (`--mem=512G`,
+  `afterok:11944866`), and the seven killed shards with the 26 Nov command
+  plus **`--exclude=artemis-rtx-02`**: `best` ML 3-4 **11944868**, `best` Ebb
+  4 **11944869**, `weber` Ebb 1-4 **11944870**. Excluding rtx-02 leaves two
+  zen5 nodes, so they may queue longer. `best` ML shard 1 was left as it is
+  (the user resubmitted only the killed shards). Before `best` ML is
+  combined, decide whether to refit it as √|S| shard 4 was. **When the combine
+  is done**: check that the 8 chains agree, and that the predict log lists
+  all 8 parts.
+- **Status, 2026-12-10 ~11:00 UTC.** Running on `dmm56`, all on rtx-00/01,
+  none failed since the `--exclude=artemis-rtx-02` resubmission: `best` ML
+  3-4 (11944868, 1500-1600 and 800-900 of 2000), `best` Ebb 4 (11944869,
+  600-700), `weber` Ebb 1-4 (11944870, 500-1001). The √|S| ML recombine
+  11944866: **the 8 chains agree** (lp__ means -32542 to -32501 for an sd of
+  ~235, step 0.0078-0.0100, divergent <= 0.4%, no treedepth hits), ELPD
+  54,777.3 (SE 808.2), 0.6% of Pareto k > 0.7 (328 above 1). Its predict
+  11944867 (a40-15, 11.8 min) exited 0: population max R̂ 1.045
+  (`sd_Participant__sigmadrift_Strength`), min bulk ESS 133, 9 divergent
+  (0.11%).
+- **`best` ML shard 1 refitted as 11963063** (the user, 2026-12-10 ~11:00
+  UTC), as √|S| shard 4 was. One connection, the command generated offline by
+  a copy of `./hpc`: all 16 cluster scripts matched the repo (md5, CRs
+  stripped), the 0.31.0 library and runtime were in place, shard 1 was not
+  queued. The 12-06 shard 1 was moved, not deleted, to
+  `models_stanli/old_20261206/` (its finishing date). Then the 26 Nov command
+  with `--array=1 --exclude=artemis-rtx-02`: `PENDING (Priority)`. With it
+  `dmm56` holds 128 of `long`'s 140 once everything runs.
+- **Pulled** (`IGC_BACKEND=stanli ./hpc pull 'predictions/lin_ddm5[_s][vq]*.rds'`):
+  `lin_ddm5_verticalhorizontal` (11900146) and `lin_ddm5sqrt_mullerlyer`
+  (11944867), into `models_stanli/predictions/`. **VH's full fit is the one
+  graded poor** in `3_linearmodels.qmd`: population max R̂ 1.093
+  (`sd_Participant__bias_Difference:Strength`), 11 of 80 above 1.01, min
+  bulk ESS 61 (tail 196); over all parameters max R̂ 1.46 and 11.4% above
+  1.01. R̂ of lp__ 1.011, lp__ means within 58, 8 divergent (0.10%), no
+  treedepth hits: one mode, slow on the starting point's slopes.
+- **√|S| against untransformed on Müller-Lyer**: ELPD -122.2 (SE 93.2), so
+  not separable. √|S| removes the V at zero strength at the hard levels, and
+  adds a cusp at zero (the square root is infinitely steep there), largest
+  in the easy levels' drift, drift variability and boundary and the hard
+  levels' NDT. On the congruent side its hard levels fall short of DDM-5 at
+  the edge, where the untransformed model's overshoot.
+- **`3_linearmodels.qmd` updated and re-rendered**, with
+  `paper/figures/study2_approximation.png` and `paper/manuscript.pdf`. All
+  three illusions are now full fits. `variant_files` takes
+  `lin_ddm5{sqrt,best,weber}_<illusion>` whenever its prediction file is
+  there. Convergence now has a table, the grades of
+  `2_modelcomparison.qmd`, gt, so the TODO is gone. New sections: "The
+  Codings Compared" (`loo_compare()` of the stored loo, per illusion) and
+  "The Transformed Codings" (`plot_approximation()` now takes a `Column`,
+  one per coding). Also an ISI paragraph for VH: median RT 35-70 ms faster
+  over the window, through the NDT (about 30 ms, the steepest of the three)
+  and the boundary, as on the other two.
+- **`4_reliability.qmd` updated and re-rendered** (2m41), all three full fits
+  (2,217 / 2,202 / 2,181 participants, 2,169 in all three). VH D-vour:
+  boundary baseline .93, NDT baseline .90, drift PSE .90, drift strength
+  (incongruent) .80. Its boundary slopes are unreliable (.02-.28), like
+  Ebbinghaus's. **Eight effects now pass .5 on every illusion** (six while the
+  VH test decided). The two new ones are drift strength (congruent) and
+  starting-point strength (incongruent). Matrix similarity: ML-VH .91, ML-Ebb
+  .80, VH-Ebb .90. UVA keeps 8 of 18 variables. EGA: 2 dimensions on every
+  illusion, in 99-100% of resamples. D1 is the boundary and NDT baselines and
+  the median RT (with IES incongruent on ML). D2 is the drift strength
+  (incongruent), the drift PSE, the JND and the starting-point strength
+  (incongruent), which is in no dimension on VH. **The CFA still fails**: it
+  converges on every illusion but is inadmissible, with CFI .55-.63 and
+  RMSEA .31-.35. Jointly, configural CFI .693 against metric .688 (ΔCFI
+  -.005, scaled Δχ² 136 on 12 df), both inadmissible.
+- **The colleagues' accounts** (`squeue`, `sacct` since 11-28): nothing
+  running. `best` VH (oc236, 11867137) finished 12-03, and `weber` ML and
+  `weber` VH (asf25, 11870728 / 11870729) 12-03 and 12-04. **Neither account
+  has run a combine or predict for them since.** cc831 ran only an
+  `igc_stanli_install` (11948167, 12-08, 29 s) and submitted no fit. Their
+  `models_stanli/` is not readable from `dmm56` (permission denied). Steps 5-7
+  of `lin_colleagues.md` (combine, predict at 512G, send the files) are still
+  to be done on both accounts.
+- **`reliable_threshold` lowered from 0.5 to 1/3** (the user, 2026-12-10), in
+  `4_reliability.qmd` (with `reliable_label` "1/3" for the tables, and a dashed
+  line in the D-vour plot). At 1/3 the participants' spread is about 0.7 of
+  each one's uncertainty (σ_B² = μ_SE² / 2). **12 effects pass on every
+  illusion** (8 at 0.5). The four new ones are starting-point strength
+  (congruent) .48, drift-variability baseline .44, outlier-proportion
+  baseline .37 and drift difficulty × strength (congruent) .36 (its lowest,
+  on VH). The matrices now hold 22 variables, and are as alike across
+  illusions as before (ML-VH .91, ML-Ebb .82, VH-Ebb .88). UVA keeps 10.
+  **Both starting-point strengths drop out**: they are redundant with each
+  other (wTO .74-.81), and the illusions kept different ones, so the
+  "removed on any illusion" rule removes both. Drift difficulty × strength
+  (congruent) goes as redundant with drift strength (incongruent). **EGA now
+  finds 3 dimensions** (pooled; VH and Ebb 88% / 94% of resamples):
+  - D1: the boundary and NDT baselines, median RT, IES (incongruent) and the
+    illusion effect on RT;
+  - D2: drift strength (incongruent) and drift PSE;
+  - D3, new: the outlier-proportion and drift-variability baselines, with
+    the JND.
+
+  On ML the full sample merges D2 into D1 (2 dimensions), but 91% of its
+  resamples give 3: unstable there. **The CFA breaks down**: it converges
+  only on ML, where it is inadmissible (CFI .71, RMSEA .24), and neither on VH
+  nor Ebb nor jointly, so no invariance test and no cross-illusion scores.
+  The invariance chunk crashed in `lavTestLRT()` on the NA χ² when neither
+  joint model converged. The score chunk would have failed on the missing
+  illusions. Both now report non-convergence instead.
+- **Status, 2026-12-12 ~08:30 UTC.** `dmm56`'s queue is empty: every
+  resubmitted shard COMPLETED (exit 0) on rtx-00/01, none on rtx-02.
+  All 12 shard files of `best` ML, `best` Ebb and `weber` Ebb are in
+  `models_stanli/`; none is combined yet. Per shard (REPORT):
+  `best` ML 1 (11963063, the refit) max R̂ 1.31, divergent 0.1%, accept 0.91
+  (the 12-06 shard 1 had 19.2% and 0.59); 3-4 (11944868) R̂ 1.16 / 1.15,
+  divergent 0.1% / 0.5%. `best` Ebb 4 (11944869) R̂ 1.31, divergent 0.1%.
+  `weber` Ebb 1-4 (11944870) R̂ 1.44-1.62, divergent <= 0.2%, accept
+  0.92-0.93, like the other Ebbinghaus fits per shard. Mean treedepth 9.00
+  everywhere, i.e. no max-treedepth chain. The CSV directories of the
+  shards killed on rtx-02 (`stan_csv/*_11900196`, `*_11900237`,
+  `*_11900238`) are still there. The colleagues' accounts ran no `igc` job
+  since 12-08, so `best` VH (oc236) and `weber` ML/VH (asf25) are still not
+  combined or predicted.
+- **Combined and predicted, submitted 2026-12-12 08:33 UTC** (the user's
+  go-ahead). One connection, the commands generated offline by a copy of
+  `./hpc`, 0.31.0 `IGC_STANLI_LIB` / `IGC_STANLI_RUNTIME`. Checked first:
+  all 16 cluster scripts matched the repo (md5, CRs stripped), stanli 0.31.0
+  library and runtime in place, 4 shards per model with no `.tmp` and no
+  combined or prediction file, nothing of these models queued, scratch
+  writable. Combines on `general` at the default 320G, each predict at
+  `--mem=512G` with `afterok` on its combine:
+  `best` ML **11971209** / **11971210**, `best` Ebb **11971211** /
+  **11971212**, `weber` Ebb **11971213** / **11971214**. **When done**:
+  check that the 8 chains of each agree (`best` ML's shard 1 is the 12-10
+  refit), and that each predict log lists all 8 parts; then pull the
+  prediction files and re-render `3_linearmodels.qmd`.
+- **The colleagues' three variants refitted on `dmm56`** (the user,
+  2026-12-12 08:38 UTC). `best` VH (oc236, 11867137) and `weber` ML / VH
+  (asf25, 11870728 / 11870729) have all 4 shards each (COMPLETED, exit 0, by
+  12-04), but neither account has combined or predicted them, and their
+  `models_stanli/` is not readable from `dmm56`. So instead of waiting:
+  `lin_ddm5weber_mullerlyer` **11971229**, `lin_ddm5best_verticalhorizontal`
+  **11971230**, `lin_ddm5weber_verticalhorizontal` **11971231**, the 26 Nov
+  command (stanli 0.31.0 NUTS, 4 x 2 chains x 8 threads, 1000 + 1000,
+  `long`, zen5, 64G, 8 days) plus `--exclude=artemis-rtx-02`, in one
+  `./hpc fit`, generated offline and sent in one connection. Checked first:
+  all 16 cluster scripts matched the repo, stanli 0.31.0 library and
+  runtime in place, cogmod 0.3.5 `eb4c6a3`, no shard, CSV, combined or
+  prediction file of the three in `models_stanli/`, none queued, `dmm56`
+  at 0 CPUs on `long`. 192 CPUs against `long`'s 140, so four tasks wait on
+  the QOS; every zen5 node was fully allocated at submission. The
+  colleagues need not combine theirs.
+- **Status, 2026-12-12 09:55 UTC.** All three combines show **8 chains that
+  agree**, none frozen, no treedepth hits. `best` ML (11971209, still in
+  loo at 1h20): lp__ means -32,387 to -32,458 for an sd of 226-250, the
+  largest gap -54 (shard 2 chain 1), divergent <= 0.9%, so the refitted
+  shard 1 is in the same mode as the rest. `weber` Ebb (11971213, in loo):
+  -99,603 to -99,663, sd 222-258, gaps <= 32, divergent <= 0.2%. `best` Ebb
+  (11971211) COMPLETED in 1h11 (MaxRSS 174 GiB): -101,031 to -101,084,
+  gaps <= 28, divergent <= 0.5%; elpd_loo **-15,708.5 (SE 763.6)**, p_loo
+  18,666, 0.8% of Pareto k > 0.7 (538 above 1). That is ~1,440 below the
+  untransformed Ebbinghaus fit's -14,271.6 on the same 302,564 rows (raw
+  difference; `loo_compare()` in the qmd gives its SE). Its predict 11971212
+  is running (a40-11); the other two predicts wait on their combines. The
+  three refits wait for zen5 nodes (`weber` ML shown as "Nodes required for
+  job are DOWN, DRAINED or reserved for jobs in higher priority
+  partitions", i.e. next in line; the others `Priority`).
+- **Status, 2026-12-12 10:56 UTC.** `best` Ebb predict 11971212 COMPLETED
+  09:58 (14 min, MaxRSS 152 GiB): all 8 parts in its `.err` (the parts are
+  `message()`s, so they are in the `.err`, not the `.out`), file 23.7 MB,
+  not pulled yet. The `best` ML and `weber` Ebb combines are still in loo
+  at 2h22 (`best` Ebb's loo took 67 min); their predicts wait. The three
+  refits are all `Priority`.
+- **Pulled** (`IGC_BACKEND=stanli ./hpc pull
+  'predictions/lin_ddm5best_ebbinghaus_Ebbinghaus.rds'`, 2026-12-12 ~11:05
+  UTC) into `models_stanli/predictions/`: 23,698,164 bytes, md5
+  `c8278a9cf591b63f2b7ae1f1a08bd160` on both sides. `3_linearmodels.qmd`
+  not re-rendered yet.
+- **Status, 2026-12-12 12:00 UTC.** `weber` Ebb combine 11971213 COMPLETED
+  10:59 (2h26, loo 142 min, MaxRSS 176 GiB): elpd_loo **-13,962.2 (SE
+  763.2)**, p_loo 18,105, 0.7% of Pareto k > 0.7 (515 above 1). That is
+  ~310 above the untransformed Ebbinghaus fit (-14,271.6) and ~1,750 above
+  `best` Ebb (raw differences). Its predict 11971214 COMPLETED 11:11 (11
+  min, MaxRSS 133 GiB), all 8 parts in the `.err`, 23.7 MB; not pulled.
+  **`best` ML combine 11971209 still in log_lik/loo at 3h26** (no loo line
+  yet; AveCPU 4.5 h, so ~1.3 of its 4 CPUs busy; MaxRSS 169 GiB of 320G).
+  √|S| ML's whole combine took 50 min. It has `general`'s 8 h limit
+  (`combine.slurm` sets no `--time`): it is killed at **16:33 UTC** if not
+  done, and saves nothing then (the write is atomic). If it is, resubmit
+  it on `long` with a longer `--time`. The three refits still `Priority`.
+- **Pulled** `predictions/lin_ddm5weber_ebbinghaus_Ebbinghaus.rds`
+  (2026-12-12 ~12:05 UTC) into `models_stanli/predictions/`: 23,701,468
+  bytes, md5 `9710e88537611f73ef25712d8069bcb8` on both sides.
+- **`best` ML combined and predicted** (checked 2026-12-12 13:30 UTC). The
+  combine 11971209 (a40-10) finished at 13:01, 4h27 of its 8 h, with loo at
+  263 min, MaxRSS 169 GiB, exit 0. It wrote
+  `combined/lin_ddm5best_mullerlyer_MullerLyer.rds` with 8000 draws.
+  elpd_loo **54,928.1 (SE 808.3)**, p_loo 18,222. Pareto k > 0.7 for 0.5%
+  of the 307,686 rows (336 above 1). That is ~29 above the untransformed ML
+  fit (54,899.5) and ~151 above √|S| ML (54,777.3), so close to the
+  untransformed fit. The predict 11971210 (a40-14) took 12 min, MaxRSS
+  114 GiB, exit 0, with all 8 parts in its `.err`, and wrote
+  `predictions/lin_ddm5best_mullerlyer_MullerLyer.rds` (24,086,712 bytes).
+  Not pulled yet. The three refits (11971229-31) are still pending
+  (`Resources` / `Priority`).
+- **Pulled** `predictions/lin_ddm5best_mullerlyer_MullerLyer.rds`
+  (2026-12-12 ~13:40 UTC) into `models_stanli/predictions/`: 24,086,712
+  bytes, md5 `cfa8c063ea6f4acad6551aa7d8c7ff20` on both sides. All three
+  of dmm56's combined variants (`best` ML, `best` and `weber` Ebbinghaus)
+  are now local. `3_linearmodels.qmd` has not been re-rendered with them.
+- **`3_linearmodels.qmd` re-rendered with them** (2026-12-12 ~14:10 UTC,
+  quarto, 35-45 s). Three changes to the qmd. (1) The figure of the
+  transformed codings is now one figure per illusion, with the coding's
+  name over two lines. With six columns at 7.2 in, the titles were cut off.
+  (2) The ELPD table's "From the best" columns were empty. The laptop's
+  loo returns `loo_compare()` as a data frame with a `model` column, not
+  row names, so the join matched nothing. It now takes either form.
+  (3) The prose of Convergence, The Codings Compared and The Transformed
+  Codings follows the new tables and figures.
+  - **ELPD, ML:** `best` (log(1 + D), √|S|) and untransformed tie (-28.7,
+    SE 93.6). √|S| alone is -150.9 (SE 17.6) from `best`.
+  - **ELPD, Ebbinghaus:** `weber` (log(1 + D), |S|) is the best coding.
+    Untransformed is -309.4 (SE 18.4) from it. `best` (√D, √|S|) is
+    -1,746.3 (SE 69.3), with a cusp at zero strength on every level, in
+    the drift variability, the boundary and the hard levels' non-decision
+    time.
+  - **Convergence:** graded poor are `best` ML (population R̂ 1.083 on
+    `sd_Participant__sigmadrift_Strength`, bulk ESS 75, R̂ lp__ 1.013) and
+    `weber` Ebb (R̂ 1.055 on `sd_Participant__Difference:Strength`, ESS 96),
+    besides VH untransformed. `best` Ebb is acceptable (R̂ 1.029, ESS 288).
+  - `paper/figures/study2_approximation.png` is redrawn with the same
+    (untransformed) models. The manuscript reports no Study 2 ELPD, so it
+    is unchanged.
+- **The ELPD gaps without the high-k rows** (2026-12-12, from the prediction
+  files' pointwise loo, rows with Pareto k <= 0.7 in both fits). The clear
+  gaps hold and grow.
+  - ML `best` vs √|S|, i.e. log(1 + D) given √|S|: +182.6 (SE 12.8).
+  - Ebb `weber` vs untransformed: +385.5 (SE 12.3).
+  - Ebb `weber` vs `best`: +1,724.7 (SE 62.3).
+  - The codings that differ in strength stay unclear. ML untransformed vs
+    √|S| is +152.0 (SE 83.6), and `best` vs untransformed is +41.5 (SE 83.8).
+  - The flagged rows (2,300-3,100 per pair) take a little off every gap,
+    -13 to -76, but turn none.
+  - So far, compressing the difference helps and √|S| does not (it
+    makes the cusp). Their combination, log(1 + D) with |S|, is `weber`,
+    queued for ML and VH (11971229, 11971231).
+- **`weber` VH (11971231) moved to `verylong`** (the user, 2026-12-12 14:28
+  UTC). `scontrol update JobId=11971231 Partition=verylong`, after a check
+  that all four tasks were still pending. Job id, logs, 8-day limit,
+  `amd_zen5` and `--exclude=artemis-rtx-02` are unchanged.
+  - **Why:** `long`'s 140 CPUs hold 8 of the 12 queued 16-CPU tasks, so one
+    array would have waited a shard's length (34-50 h) for a slot.
+    `verylong`'s own 70 CPUs (64 used) let it run beside the other two.
+    `--test-only` at 14:12: a zen5 16-CPU job on `verylong` 2026-12-14
+    12:21, on `long` 12-15 06:42.
+  - **What it does not change:** what holds all three is the zen5 nodes,
+    full with others' jobs (rtx-00 8 CPUs idle, rtx-01 0). `verylong` is
+    the same nodes at the same priority.
+  - **Pending reason** right after the move: "Nodes required for job are
+    DOWN, DRAINED or reserved for jobs in higher priority partitions", no
+    start estimate. Probably the nodes being held for 11971229's planned
+    start (2026-12-12 18:00).
+  - **Once it starts:** check its `CPU_IDs` against the `long` jobs on the
+    same node (3.10).
+- **Status, 2026-12-15.** All three refits running on rtx-00/01, nothing
+  else of `dmm56`'s in the queue. `weber` ML (11971229): shards 1-3 done
+  (12-14 02:38, 12-14 10:45, 12-15 08:02; 32.7-37.9 h), R̂ 1.33 / 1.57 /
+  1.17, divergent 0.2%, accept 0.91-0.93, treedepth 9.00, i.e. like the other
+  ML shards. Shard 4 at 1800/2000, ~3 h left. `best` VH (11971230) and
+  `weber` VH (11971231, `verylong`): all 8 tasks running for 27-30 h, at
+  1200-1600 / 2000, ~9-19 h left. **`best` VH shard 4, chain 2 is still in
+  warmup (900/2000) while chain 1 is at 1600**: the pattern of √|S| shard
+  4's stuck chain (12-05). Check its REPORT before combining `best` VH.
+  `weber` VH's `CPU_IDs` were not checked.
+- **`weber` ML combine and predict queued behind its fit** (the user,
+  2026-12-15). One connection, the commands generated offline by a copy of
+  `./hpc`, 0.31.0 `IGC_STANLI_LIB` / `IGC_STANLI_RUNTIME`. Checked first:
+  all 16 cluster scripts matched the repo (md5, CRs stripped), the 0.31.0
+  library and runtime in place, shards 1-3 there with no combined or
+  prediction file, no combine or predict of this model queued, 11971229
+  still running, scratch writable. Combine **11983792** (`general`, default
+  320G, `afterok:11971229`, i.e. all four tasks), predict **11983793**
+  (`--mem=512G`, `afterok:11983792`). **When done**: check that the 8 chains
+  agree and that the predict's `.err` lists all 8 parts, then pull and
+  re-render `3_linearmodels.qmd`. If shard 4 fails, the combine never starts
+  (`DependencyNeverSatisfied`): cancel both and resubmit after the refit.
+- **Oliver's `best` VH received** (2026-12-15, by email to the user): the
+  prediction file of his fit 11867137, combined on his account 2026-12-13
+  10:30 (4.2 GB) and predicted 10:43, and his four shards' fit logs. Placed in
+  `models_stanli/predictions/lin_ddm5best_verticalhorizontal_VerticalHorizontal.rds`
+  (24,143,523 bytes, md5 `b7cfe42c2651bb183c151e2c7686b747`) and
+  `models_stanli/logs/lin_ddm5best_verticalhorizontal_fitlog.txt`. Checked:
+  version 2, √D with |S| over 0.03-0.30 / 45 (the registry entry), 309,171
+  rows, 8,000 draws, brms 2.21.0, cogmod 0.3.5 (eb4c6a3), same `plot_range`
+  and settings as untransformed VH, every component the same dimensions as
+  that file's (all 2,304 curve rows). **The 8 chains agree** (lp__ means
+  -74,944 to -74,876, step 0.0093-0.0106), divergent 0.15%, no treedepth
+  hits; population max R̂ 1.09 (`sd_Participant__Difference:Strength`),
+  bulk ESS 67, R̂ lp__ 1.01. Per shard: R̂ 1.28-1.83, divergent <= 0.2%.
+  elpd_loo **10,883.0 (SE 780.1)**, ~8 below untransformed VH (10,890.9).
+  So `dmm56`'s refit of it (11971230) is redundant. `3_linearmodels.qmd` not
+  re-rendered with it yet.
+- **11971230 (`best` VH refit) cancelled** (the user, 2026-12-15), after a
+  check that the job name matched: all 4 tasks CANCELLED at 31-33 h, at
+  ~1500 / 2000 (shard 4's chain 2 still in warmup), no shard saved. Its
+  `stan_csv/*_11971230` directories are left on Lustre. Oliver's prediction
+  file is the `best` VH result; its combined fit stays on `oc236` and cannot
+  be read from `dmm56`, so a re-prediction (a new `igc_predictions_version`)
+  needs Oliver or a refit.
+- **Status 2026-12-16 08:45 UTC: every fit of Study 2 is done, the queue was
+  empty.** `weber` ML (11971229, shard 4 done 12-15 12:02, R̂ 1.33): combine
+  11983792 finished 12:44 (loo 38 min), **the 8 chains agree** (lp__ means
+  -32,474 to -32,423, largest gap -36 at sd ~240, divergent <= 0.4%, no
+  treedepth hits, none frozen), elpd_loo **55,118.1 (SE 809.5)**, ~190 above
+  `best` ML and ~219 above untransformed ML (SE of the differences not
+  computed). Predict 11983793 finished 12:56, all 8 parts. Not pulled yet
+  (md5 `f45822ebf481f7bbd38b575b9503dcdf`). `weber` VH (11971231): all 4
+  shards done 12-15 16:07-22:06 on rtx-00/01, R̂ 1.71 / 1.64 / 1.83 / 1.43,
+  divergent <= 0.5%, accept 0.89-0.93.
+- **`weber` VH combine and predict submitted** (the user, 2026-12-16 08:48
+  UTC), the same way as `weber` ML's: one connection, 0.31.0 library and
+  runtime, all cluster scripts matching the repo, 4 shards and no combined or
+  prediction file. Combine **12249985** (`general`, 320G, 8 h wall), predict
+  **12249986** (`--mem=512G`, `afterok:12249985`). **When done**: check that
+  the 8 chains agree and that the predict's `.err` lists all 8 parts, pull
+  both `weber` files, and re-render `3_linearmodels.qmd`. If loo runs into the
+  8 h wall (`best` ML's took 263 min), the predict never starts: resubmit
+  both, the combine on `long` with a longer `--time`.
+- **`weber` VH combined and predicted; the codings of Study 2 are all in**
+  (checked 2026-12-16 10:22 UTC). Combine 12249985 finished 09:38 (50 min,
+  loo 46, 214 GiB peak): the 8 chains agree (lp__ means -74,786 to -74,747,
+  one at 1.0% divergent, none frozen, no treedepth hits), elpd_loo
+  **11,017.5 (SE 779.3)**. Predict 12249986 finished 09:50, all 8 parts,
+  147 GiB peak. Both `weber` files pulled (VH md5
+  `d413efe89bba7ddee72bf4f1a671606a`).
+- **`weber`, log1p(D) with |S|, has the highest ELPD on all three
+  illusions** (`loo_compare()`, difference and its SE):
+
+  | | vs untransformed | vs `best` | vs `sqrt` |
+  |---|---|---|---|
+  | ML | +218.6 (15.6) | +190.0 (92.5) | +340.8 (93.6) |
+  | VH | +126.6 (19.1) | +134.5 (35.8) | |
+  | Ebb | +309.4 (18.4) | +1,746.3 (69.3) | |
+
+  Without the rows whose Pareto k is above 0.7 in either fit (about 1%), its
+  lead over untransformed holds (238, 158, 386; SE 12, 9, 12), but VH's over
+  `best` falls to 25 (SE 28). Mixing: all three `weber` fits are graded poor
+  (pop R̂ 1.058 / 1.073 / 1.055, bulk ESS 112 / 70 / 96), and so are `best` ML,
+  `best` VH and untransformed VH: each time the SD of one participants' slope.
+  `3_linearmodels.qmd` re-rendered with all ten fits and its text updated.
+  **Decided for `4_reliability.qmd`** (the user, 2026-12-16): `weber` on all
+  three illusions, and then for the paper's `study2_approximation.png` too
+  (last two entries below).
+- **√D with |S| on Ebbinghaus: `lin_ddm5sqrtd_ebbinghaus`** (the user,
+  2026-12-16), the fourth coding considered on 2026-12-12 and left until the
+  `weber` fits were in. `best` Ebb (√D, √|S|) changes both predictors, so its
+  -1,746 cannot be pinned on either. This one splits it: against `best` it
+  differs in the strength alone (what √|S| costs), against `weber` and
+  untransformed in the difference alone (√ against log1p against none; on VH
+  √D is level with none and behind `weber`). Checked locally: the same
+  302,564 trials and formula, `Strength` identical to `weber`'s and
+  `Difference` to `best`'s; its `Difference` correlates .995 with `weber`'s
+  and .988 with the raw one's. Registry entry added, `./hpc push`ed, and
+  submitted 10:29 UTC as **12250132**: the 12-12 command with only the name
+  changed (stanli 0.31.0 NUTS, 4 x 2 chains x 8 threads, 1000 + 1000, `long`,
+  zen5, 64G, 8 days, `--exclude=artemis-rtx-02`), after the same checks.
+  Added to `variant_files` in `3_linearmodels.qmd`. No combine or predict
+  queued: look at each shard's `REPORT` for a stuck chain first. All 4
+  shards RUNNING on rtx-00 since 10:29:39.
+- **The same on Müller-Lyer: `lin_ddm5sqrtd_mullerlyer`** (the user,
+  2026-12-16). VH has this coding already (its `best`), so with this fit the
+  three codings of the difference (none, √, log1p) with |S| cover all three
+  illusions, and the claim for one coding on all of them rests on a complete
+  comparison. Checked locally: the same 307,686 trials and formula,
+  `Strength` identical to `weber`'s; `Difference` correlates .995 with
+  `weber`'s and .989 with the raw one's. Pushed, and submitted 10:39 UTC as
+  **12250140**, the same command and checks. All 4 shards RUNNING since
+  10:39:39 (1-2 on rtx-00, 3-4 on rtx-01). With 12250132, 128 of `long`'s
+  140 CPUs. No combine or predict queued, as above.
+- **`4_reliability.qmd` switched to `weber` on all three illusions, and
+  re-rendered** (the user, 2026-12-16; 3m07). One setting, `linear_model`,
+  names the coding for every illusion. The fallback to the 50-participant
+  tests is gone, since they are of the untransformed coding. The PSE needed no
+  change: `drift_pse()` converts it back from log1p to raw units. **The
+  results barely move**: the same participants and the same 12 effects above
+  1/3 (lowest D-vour within .02 for most, drift strength (congruent) .61 to
+  .63, drift difficulty × strength (congruent) .36 to .38), the same
+  similarity of the matrices (.91 / .82 / .88), the same 10 of 22 variables
+  after UVA, and the same 3 pooled dimensions with the same variables. On ML
+  the full sample still merges D2 into D1 (8% of its resamples do). The CFA
+  still fails: inadmissible on ML (CFI .70, RMSEA .24), not converged on VH
+  or Ebb. Jointly, the metric model now converges (inadmissible, CFI .73) but
+  the configural one does not, so there is still no invariance test, and no
+  cross-illusion scores.
+- **The paper's DDM-5 figure switched to `weber` too** (the user,
+  2026-12-16). `retained_files` in `3_linearmodels.qmd` names the coding
+  retained, for "The Linear Approximation" and `study2_approximation.png`.
+  `linear_files`, the untransformed fits, stays the baseline of the
+  convergence and ELPD tables and of "The Transformed Codings", and the ISI
+  section still reads it, as its text reports those fits' numbers. The curves
+  barely change: against DDM-5's over the same stimuli, the RMSE of the median
+  RT goes from 22 / 20 / 20 ms to 19 / 19 / 17 ms (ML / VH / Ebb), and the
+  error rate's is slightly lower on each. The parameters' move either way, by
+  little. The manuscript's caption says that the linear model takes the
+  difference as log(1 + d), and its PDF is rebuilt. Study 2's Methods still
+  stop at "compared on the data": the result of the comparison is not in the
+  paper yet.
+- **Redundancy cut-off raised from 0.25 to 0.5** (`uva_cutoff`,
+  `4_reliability.qmd`; the user asked for a much higher one, 2026-12-16). No
+  pair has a wTO between .43 and .57. Above it are two pairs, each the same
+  measure twice: the two starting-point strengths (rho -.99 to -1.00) and the
+  drift's baseline and difficulty (.98 to 1.00). **The removal rule changed
+  with it**: one decision for all illusions (keep the variable least redundant
+  with the rest, on the wTO averaged over the illusions). Under the old rule
+  (removed on any, removed on all) both starting-point strengths went, at 0.5
+  too, since the illusions kept different ones. Now 20 of 22 variables stay
+  (drift difficulty and starting-point strength (congruent) go). At 0.7 the
+  drift pair stays, and forms a dimension of its own on VH and Ebb.
+  - **EGA: 4 pooled dimensions.** D1 speed and caution (RTs, IES, boundary,
+    NDT and drift baselines, starting-point strength); D2 the drift's strength
+    slopes; D3 errors and PSEs, the drift PSE with the behavioural indices; D4
+    JND, drift variability, outlier proportion. ML 4 (97% of resamples), Ebb 4
+    (84%), VH 3 (92%: D4 merges into D1).
+  - The CFA converges on all three but is inadmissible on each (CFI .59-.61,
+    RMSEA .30-.31). The joint models (60 variables) had not finished after 20
+    minutes, so they now run only when every illusion's own solution is
+    admissible. The cross-illusion scores are computed for the first time on
+    the full fits (indicative only): D1 .58-.60, D4 .48-.55, D2 .08-.27, D3
+    .06-.24.
+- **Reliable effects per illusion instead of common to all** (the user's
+  question, 2026-12-16; explored outside the script, not implemented). Each
+  illusion's own set adds, to the 12 common effects: ML 8 (4 boundary slopes,
+  3 starting-point effects, drift difficulty x strength (incongruent)), VH 5
+  (the NDT slopes), Ebb 7 (4 NDT slopes, 2 starting-point and 1 boundary
+  interactions). Within a parameter they are near-copies: the 4 boundary
+  slopes on ML all |rho| 1.00, the starting-point effects too. In EGA they
+  form dimensions named after their parameter rather than joining the common
+  ones. wTO does not flag copies that come in groups of more than two (none
+  above .42 among ML's). Share of each explained by the 4 common dimensions
+  (R2, each the first component of its variables): the boundary's .84-.86, on
+  D1; ML's drift interaction .79, on D2; the starting point's .24-.35; the
+  NDT's .02-.13. The NDT slopes are not specific to VH and Ebb: on ML their
+  D-vour is .27-.32, just under the cut-off.
+- **`4_reliability.qmd` reorganised; a new structure analysis** (the user,
+  2026-12-17; render 2m40).
+  - D-vour section: the "Across Illusions" figure, squished by its three
+    free-y facets of long labels, is one panel with three points per effect,
+    in the table's order, bold the 12 of the structure analysis. "By Parameter
+    and Effect" has its x labels at 45°. "Every Term as Fitted" is now "The
+    Terms as Fitted", without the intercept and the difference (the same
+    numbers as Baseline and Difficulty). What it adds is the D-vour of
+    `Strength`, the average of the two directions' slopes, and of
+    `Strength:Effect`, incongruent − congruent, which the effects' cannot
+    give. The drift's `Strength:Effect` is .78-.84, among the most reliable,
+    the starting point's .53-.67, the drift's `Strength` .35-.65. These are
+    not in the structure analysis. The "Participants in both" table is gone.
+  - **Structure Analysis**: each of the 12 effects on each illusion is a
+    variable of its own (36), over the 2,169 participants of all three fits,
+    centred within study. Cross-illusion rho of the same effect: boundary
+    .81-.85, NDT .59-.64, drift baseline .47-.52, outlier .40-.45, drift
+    variability .28-.34, the drift's strength slopes .07-.24, the PSE and the
+    starting point's -.02-.21.
+  - *UVA once* (wTO > .5), a near-duplicate removed only on the illusion
+    where its pair is above the cut-off (the user: two parameters redundant
+    on one illusion may index different things on another; a first version
+    removed a pair on every illusion). Above: the starting point's two
+    strengths on all three (.77 / .88 / .78, rho -.99 to -1.00), the drift's
+    baseline and difficulty on VH and Ebb (.64; rho 1.00). ML keeps both
+    drift ones (.47, rho .98). Removed: ML SP strength (congruent), VH drift
+    baseline and SP strength (incongruent), Ebb drift baseline and SP strength
+    (congruent); 31 of 36 stay. The most redundant cross-illusion pair is
+    boundary ML-Ebb (.38).
+  - *hierEGA* through `bootEGA()` (glasso on Spearman, Louvain at both
+    levels, network scores, 500 resamples, seed 2026): 8 lower-order
+    dimensions (99% of resamples), 3 higher (96%). TEFI now favours the
+    hierarchical structure (-39.8 against -36.3 for the lower order). The
+    drift's effects form dimensions within each illusion, not across them:
+    on ML two (L1 = baseline + difficulty, the near-duplicate pair UVA no
+    longer removes there; L2 = the strength slopes and the PSE), on VH one,
+    on Ebb one. The baselines form dimensions across illusions: boundary
+    (with Ebb's SP strength), drift variability, NDT, outlier proportion (with
+    ML's and VH's SP strength). H1 = ML's two drift dimensions; H2 = the VH
+    drift, boundary, outlier; H3 = the Ebb drift, drift variability, NDT.
+    Least stable: ML's SP strength (.49 lower order, .50 higher), VH's (.74),
+    ML's drift strength (congruent) (.74), the Ebb drift at the higher order
+    (.71).
+  - The two levels drawn with `ggraph` (the user): the parameters' network
+    and the lower-order dimensions' network side by side, nodes coloured by
+    lower-order dimension, the higher-order ones as rounded convex hulls
+    (`ggforce::geom_shape()`: `geom_mark_hull()` needs `concaveman`, not
+    installed). Plain Fruchterman-Reingold mixed the dimensions; the layout
+    adds a pull of 1 within a lower-order dimension and 0.25 within a
+    higher-order one, and draws only the real edges.
+  - One matrix of 78 variables: the 11 scores (bold), the 36 parameters and
+    the 30 indices, mixed in the order of a hierarchical clustering of
+    1 - |r| (the user; it was by kind of variable at first). It forms blocks:
+    boundary with the RTs and IES of every illusion (with L4 and H2), each
+    illusion's errors with its PSEs and drift PSE, the drift slopes per
+    illusion, NDT, drift variability, outlier proportion with the JNDs.
+    D-vour dot plot: four background bands, below 1/3 red, 1/3-.5 yellow,
+    .5-.75 yellow-green, above green (the user). From its per-illusion blocks (12
+    parameters and 10 indices each), "Is the Structure the Same on Every
+    Illusion?" is back: ML-VH .91, ML-Ebb .82, VH-Ebb .88, as before.
+  - EGAnet 2.4.1 with ggplot2 4.0.3: `bootEGA(EGA.type = "hierEGA",
+    scores = "factor")` crashed in its internal item-stability plot (network
+    scores run). `bootEGA()`'s default `algorithm` ("walktrap") becomes the
+    higher order's unless `lower.algorithm` / `higher.algorithm` are given.
+    The higher order names the communities "01".."13" past nine.
+    `ggtext::element_markdown()` is not drawn (plotmath bold instead).
+  - The old per-illusion analysis is cut to "EGA per Illusion" (the user):
+    each illusion's 12 parameters and 10 indices, over its model's
+    participants, its own UVA (ML removes SP strength (congruent); VH drift
+    baseline and SP strength (incongruent); Ebb drift baseline and SP strength
+    (congruent)), then EGA (glasso, walktrap) with `bootEGA()`: ML 4
+    dimensions (97% of resamples), VH 3 (95%), Ebb 4 (88%). Removed: the
+    per-illusion matrices, the D-vour table of their effects, the stacked
+    pooled EGA and the matching to it, the CFA per illusion and across
+    illusions, and the CFA scores across illusions.
+- **Rank-normalised Pearson instead of Spearman, in `4_reliability.qmd` and
+  `5_correlates.qmd`** (the user, 2026-12-17, leaning towards Pearson and
+  convinced by the comparison). Every variable is centred within study, then
+  replaced by Φ⁻¹((rank − ½) / n) over the participants (the traits:
+  standardised within study first); every correlation is then Pearson's
+  (UVA, `hierEGA`/`bootEGA`, the per-illusion EGA, the scores' orientation,
+  the matrix, `correlationBF` on the values, the R² of the index redundancy).
+  Why, against the two alternatives, each run end to end with its own UVA,
+  EGA and scores:
+  - *Raw Pearson* is driven by heavy tails: the IES on incongruent trials
+    (excess kurtosis 54-148), the PSE (14-22), the VH drift's PSE (44), the
+    JND (7-10), the outlier proportions (about 4). Against Spearman, 15% of
+    the matrix's pairs move by > .05 (up to .22, the IES incongruent's
+    correlations shrinking); three trait correlations with BF₀₁ > 3 under
+    Spearman get BF₁₀ > 3 (Ebb outlier proportion × Antagonism .084, BF 92),
+    and the lapses' higher-order item stability falls to .33-.42.
+  - *Spearman* gives the same correlations as rank-normalised Pearson on the
+    measured variables (max |Δ| .06, 0.05% of pairs > .05), but mixes two
+    coefficients: the networks on ranks, the network scores weighted sums of
+    the raw values (the Attentional Lapses score kept the outliers' tail,
+    kurtosis 4.5; 0.4 now), and the Bayes factor, a bivariate-normal model,
+    on ranks. GLASSO estimates a Gaussian graphical model; rank-normalising
+    is the usual fix for non-normal data in network models (the
+    nonparanormal, Liu, Lafferty & Wasserman 2009).
+  - What changed: UVA keeps the congruent starting-point strength on ML and
+    Ebb, the incongruent one on VH (a near tie, wTO .76-.87 for either). The
+    lower order is the same 8 dimensions under all three choices. **The
+    higher order moved**: Illusion Sensitivity (Ebb) from H3 to H2,
+    Attentional Lapses from H2 to H3 (higher-order item stability .70 and
+    .24-.68 now, against .71 and .92 under Spearman; |loading| ≤ .35 either
+    way). The names were kept: Careful Responding is caution with little VH
+    (and, weakly, Ebb) sensitivity; Encoding Precision is long NDT with a
+    consistent drift and few lapses (loadings .54, −.24, −.30), but now
+    somewhat more cautious (r = .21 with Response Caution, .00 before). The
+    per-illusion EGA of VH has 4 dimensions (41% of resamples; 3 at 95%
+    under Spearman). Traits: 157 BF₁₀ > 3 (152 before), 543 BF₀₁ > 3 (532);
+    140 of the 152 hold; H3 gains Negative Affect (−.08) and
+    Conscientiousness (.07), because the Ebb sensitivity left it.
+  - The qmds compute the sensitivity themselves: `4_reliability.qmd`'s
+    "Sensitivity to the Correlation" (UVA and `hierEGA` under each
+    alternative, no resamples; their scores and the raw variables saved in
+    the rds), `5_correlates.qmd`'s section of the same name (every trait
+    correlation under each, with its own scores). The bootstrapped
+    stabilities of the alternatives were computed once, outside the scripts.
+  - `dimension_names`' higher-order keys now list the lower-order labels
+    ("H2 (L3 Drift (VH), L4 Drift (Ebb), L5 Boundary + Starting Point)"):
+    with the old keys ("H2 (L3, L4, L5)"), the reshuffled dimensions would
+    have kept their names silently.
+- **Why the lapses and the Ebbinghaus sensitivity swap (2026-12-17).** Not
+  the data so much as Louvain. Under rank-normalised Pearson, the higher
+  order's network has two near-equal partitions: the one used (modularity
+  .2657, two Louvain runs in three) and Spearman's, the two dimensions
+  swapped (.2677, the other third; the exact optimum over all 4,140
+  partitions of the eight scores). EGAnet keeps the most common
+  (`consensus.method = "most_common"`, its default for an EGA), and
+  `"highest_modularity"` would give Spearman's partition with the same lower
+  order (checked, TEFI −40.12 against −39.68). Under Spearman and raw
+  Pearson, Louvain finds its partition in every run. Attentional Lapses has
+  two links of nearly the same weight (partial r with Response Caution
+  −.29, Sensorimotor Latency −.22; between illusions −.26 and −.23, so not a
+  trade-off of the fits), the Ebbinghaus sensitivity hardly any (≤ .08).
+  **The user kept `most_common`** (2026-12-17), now set explicitly
+  (`louvain_consensus`), with a live table of the partitions in
+  `4_reliability.qmd`. At the user's request, the structure graph places
+  the lower-order dimensions by these links (order within each higher-order
+  dimension maximising the |partial r| between neighbours, ties within .05
+  to the order of first parameters; spacing 1.35 to 2.1 inches by link
+  strength), and their numbers follow that order: L3 Ebb sensitivity, L4 VH
+  sensitivity, L6 Attentional Lapses, L7 Sensorimotor Latency, L8 Evidence
+  Fluctuation (L3 VH, L4 Ebb, L6 DV, L7 lapses, L8 NDT before).
+- **Psychoticism, Makowski et al. 2023 against 2026 (2026-12-17).**
+  `5_correlates.qmd`, "Psychoticism: The Published Studies Reconciled".
+  The 2023 per-illusion scores (in IllusionGameValidation's
+  `data/study3.csv`, with Factor `i`) are random slopes of errors on the
+  incongruent strength; they correlate −.66 to −.75 with the congruent error
+  rate (all trials) and −.57 to −.74 with the JND of the same illusion, but
+  .09/−.05/.22 with the model's sensitivity to it. Their Psychoticism
+  correlations reproduce on the 241 matched (ML −.22, BF 56; VH −.19, 12.5;
+  i −.17, 5.9) and drop to −.09/−.04/−.01 with the congruent error rate and
+  the JND partialled out, not with the lower-order scores (the link sits in
+  Validation's trials outside the linear subrange: ML congruent errors ×
+  Psychoticism .24 over all trials, .14 within; PCS −.04). The 2026 index
+  (incongruent error rate) correlates .69-.84 with the model's sensitivity
+  and has evidence of no correlation with Psychoticism on ML and VH, pooled
+  and in PCS. Pooled, Psychoticism goes with the JND (.07/.08/.12) and
+  Encoding Precision (−.12), and with more Ebbinghaus illusion errors (.08,
+  BF 60). A 2023-style slope computed per participant on our trials does
+  not reproduce the 2023 scores (r .1-.35 on ML and VH) and was not added.
+- **The redundant parameters by their correlation, not UVA (2026-12-17,
+  later the same day; the entries above describe the structure before it).**
+  The user asked whether the EGA could be confirmed by another method, then
+  whether UVA's cut-off should be stricter, and chose a rule instead:
+  on each illusion, a parameter correlating above |.95| with one already
+  kept there is removed, in the order baseline, strength when incongruent,
+  PSE, strength when congruent, difficulty, interactions
+  (`redundant_cutoff`, `redundant_priority`, `redundant_reduce()`). 26 of 36
+  variables remain (31 with UVA).
+  - *Why not UVA.* The 31 variables it kept had a correlation matrix with a
+    smallest eigenvalue of 0.0005, and 15 of them a squared multiple
+    correlation above .9: the effects of one parameter on one illusion are
+    functions of the same random effects (drift baseline and difficulty
+    r = .99-1.00, strength incongruent and congruent −.90 to −.99). wTO
+    follows that poorly (those pairs at .22-.64). UVA at 0.5 kept the ML
+    baseline and difficulty (wTO .46): the old L1, one variable twice, and
+    with it the old H1. At 0.40 it removes the strength when incongruent on
+    VH and Ebb and keeps its mirror; from 0.35 it removes the boundary of
+    two illusions (wTO .32-.37 across illusions) and Response Caution goes.
+    A rule at |r| > .90 gives nearly the same lower order; at .80 another
+    one (the VH and Ebb baselines together, the VH strength with the
+    boundaries), less alike from one study to the next.
+  - *The structure now*: 7 lower-order dimensions (90% of 500 resamples;
+    item stability 1.00 but for the two starting-point effects in the
+    lapses) and 2 higher-order ones. L1 Illusion Sensitivity (ML), L2
+    Response Caution, L3 Illusion Sensitivity (VH) in H1 Careful Responding;
+    L4 Attentional Lapses, L5 Sensorimotor Latency, L6 Evidence Fluctuation,
+    L7 Illusion Sensitivity (Ebb) in H2 Encoding Precision. The two
+    higher-order names were carried over by Claude (same contents, less the
+    old H1), for the user to confirm. No score is reversed any more.
+  - *The higher order is still not settled, and is weak.* Lapses move to
+    Careful Responding under Spearman, the Ebbinghaus sensitivity under raw
+    Pearson; Louvain is unanimous under each, but modularity is .11-.15 and
+    TEFI is the same with and without the higher order (−27.74, −27.70).
+  - *Checks run once outside the script* (scratch R, not kept): on the 26
+    variables, walktrap gives 6 dimensions (ARI .88 with the 7), an oblimin
+    EFA with the 8 factors of a parallel analysis ARI .80, and the
+    hierarchical EGA of PCS, Reliability, Suggestibility and Validation
+    alone ARI .88, .73, 1.00, 1.00. The exact modularity optimum of the 7
+    scores puts the lapses in H1 in Reliability and Suggestibility and the
+    Ebbinghaus sensitivity there in PCS and Validation; ML sensitivity with
+    caution, and NDT with drift variability, stay together everywhere. An
+    EFA of the scores gives the Ebbinghaus sensitivity a communality of .01.
+    A CFA was not run: with this collinearity even the 8-factor EFA has an
+    RMSEA of .19 (.20 on UVA's 31 variables, with residuals of .017). The drift's baseline correlates
+    .48-.53 between illusions but forms no dimension of its own: on each
+    illusion it sits with that illusion's strength effects.
+  - *EGAnet 2.4.1 bug*: `bootEGA()` failed with "incorrect edge.size value".
+    Its plots look edge widths up in a table of weights from 0 to 1
+    (`rescale_edges()`), and one network loading is 1.07 (Ebb drift's PSE).
+    The qmd replaces that function with `assignInNamespace()` before
+    `bootEGA()`; no estimate changes. Also fixed: the matrix's inner frames
+    when no cluster holds two lower-order scores of one higher-order
+    dimension (an empty table without columns).
+  - `5_correlates.qmd` re-rendered: 825 correlations, 154 with BF₁₀ > 3, 528
+    with BF₀₁ > 3; conclusions unchanged (Encoding Precision and its parts
+    relate the most, |r| ≤ .15; Careful Responding and Response Caution
+    evidence of none with all 11 traits). ML sensitivity × Psychoticism is
+    now inconclusive (−.04, BF₁₀ 0.36) rather than evidence of none. In the
+    Psychoticism section, the 2023 scores correlate .15/−.09/.10 with the
+    model's sensitivity, and the 2026 index .60-.91.
 
 ---
 

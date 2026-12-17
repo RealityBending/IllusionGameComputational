@@ -26,13 +26,17 @@ illusion (`compute_grouplevel()` in `server/predictions.R`, run by
 with `./hpc pull predictions`. The full fits hold some 70,000 participant-level
 parameters each, and were made with brms 2.21.0 (`server/AGENT.md` §3.9).
 
-::: {.callout-warning}
-**For now Ebbinghaus and Müller-Lyer are full fits** (every participant,
-since 2026-11-30, `server/AGENT.md` §6.19). Vertical-Horizontal is still the
-50-participant test (untransformed, §6.15), which estimates neither the
-variability between participants nor the reliability well: on that illusion,
-this is the pipeline, not the results. The analyses across illusions wait for
-all three full fits.
+::: {.callout-note}
+**All three illusions use the same linear model**, with the Weber's-law coding
+of difficulty, log(1 + Difference), and |Strength| untransformed (since
+2026-12-16; the untransformed model before). It predicts the trials best on
+every illusion (`3_linearmodels.qmd`, "The Codings Compared"). All three are
+full fits, on every participant (`server/AGENT.md` §6.19), and the analyses
+across illusions run on the participants the three share. Each fit mixes
+slowly on the population SD of one of the participants' difficulty × strength
+slopes (`3_linearmodels.qmd`, "Convergence"): the drift variability's on
+Müller-Lyer (R-hat 1.06), the starting point's on Vertical-Horizontal (1.07)
+and the drift's on Ebbinghaus (1.06). Those slopes are the least certain here.
 :::
 
 ## Loading
@@ -50,38 +54,30 @@ source(if (dir.exists("server")) "server/predictions.R" else "analysis/server/pr
 # computed over, as the models are fitted over it
 source(if (dir.exists("server")) "server/models.R" else "analysis/server/models.R")
 
-path <- if (dir.exists("models")) "models/" else "analysis/models/"
 data_path <- if (dir.exists("../data")) "../data/" else "data/"
 
-# The prediction file of the best linear model of each illusion: the variant
-# (untransformed or transformed, 3_linearmodels.qmd) that the comparison of
-# the fits retains, untransformed (the user's choice over the √|strength| test,
-# 2026-11-25). The full fits (all participants, stanli NUTS, server/AGENT.md
-# 6.19) are pulled into models_stanli/predictions/
-# (`IGC_BACKEND=stanli ./hpc pull predictions/...`). An illusion whose full fit
-# is not there yet takes the 50-participant test of 2026-11-25 (6.15), in a
-# directory of its own (pulled with IGC_LOCAL_MODELS, server/hpc): Müller-Lyer
-# (job 11841190) and Vertical-Horizontal. The Ebbinghaus test was cancelled,
-# so Ebbinghaus has only its full fit (11851452). Müller-Lyer's full fit is
-# Ana's (asf25, 11853157). An illusion with no file yet is left out. As in
-# 3_linearmodels.qmd.
+# The prediction file of the linear model retained for each illusion: the
+# Weber's-law coding, log(1 + Difference) with |Strength|, on all three (the
+# user's choice, 2026-12-16; untransformed until then). It has the highest ELPD
+# on every illusion (3_linearmodels.qmd, "The Codings Compared"). The full fits
+# (all participants, stanli NUTS, server/AGENT.md 6.19) are pulled into
+# models_stanli/predictions/ (`IGC_BACKEND=stanli ./hpc pull predictions/...`).
+# An illusion with no file yet is left out.
+linear_model <- "lin_ddm5weber"
 stanli_path <- if (dir.exists("models_stanli")) "models_stanli/" else "analysis/models_stanli/"
-best_files <- c(
-  MullerLyer = "lin_ddm5_mullerlyer_MullerLyer.rds",
-  VerticalHorizontal = "lin_ddm5_verticalhorizontal_VerticalHorizontal.rds",
-  Ebbinghaus = "lin_ddm5_ebbinghaus_Ebbinghaus.rds"
-) |>
-  map_chr(\(f) {
-    full <- paste0(stanli_path, "predictions/", f)
-    if (file.exists(full)) full else paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/", f)
-  })
-
 illusions <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal",
                Ebbinghaus = "Ebbinghaus")
+best_files <- imap_chr(illusions, \(label, ill) {
+  paste0(stanli_path, "predictions/", linear_model, "_", tolower(ill), "_", ill, ".rds")
+})
 # The model's parameters, as estimate_grouplevel() names them ("conditional"
 # is the drift)
 parameter_labels <- c(conditional = "Drift", sigmadrift = "Drift Variability", boundary = "Boundary",
                       bias = "Starting Point", ndt = "Non-Decision Time", poutlier = "Outlier Proportion")
+illusion_colours <- c("Müller-Lyer" = "#E91E63", "Vertical-Horizontal" = "#3F51B5", "Ebbinghaus" = "#009688")
+# Axis labels with those in `bold` in bold (plotmath: ggtext's markdown is not
+# drawn under ggplot2 4.0)
+bold_labels <- \(x, bold) as.expression(map2(x, x %in% bold, \(l, b) if (b) bquote(bold(.(l))) else l))
 
 best_files <- best_files[file.exists(best_files)]
 if (length(best_files) < length(illusions)) {
@@ -121,7 +117,7 @@ by draw on the cluster:
 ```{r}
 effect_meanings <- c(
   "Baseline" = "The parameter with no illusion, at the middle difficulty and the centre of the ISI window",
-  "Difficulty" = "The effect of the difference between the targets, with no illusion",
+  "Difficulty" = "The effect of the difference between the targets, log(1 + Difference), with no illusion",
   "Strength (incongruent)" = "The slope of the illusion's strength when it is incongruent",
   "Strength (congruent)" = "The slope of the illusion's strength when it is congruent",
   "Difficulty x Strength (incongruent)" = "How the difference changes the slope of an incongruent illusion",
@@ -135,7 +131,8 @@ tibble(Effect = names(igc_grouplevel_effects),
                        ifelse(abs(w) == 1, "", paste0(abs(w), " × ")), names(w)), collapse = "")
        })) |>
   add_row(Effect = "PSE",
-          Terms = "−a / g in raw units: a, g the total drift at D = 0 and its slope of D, at half the strongest strength") |>
+          Terms = paste0("−a / g, converted back to the raw difference: a, g the total drift at D = 0 and its slope ",
+                         "of D, at half the strongest strength")) |>
   mutate(Meaning = effect_meanings[Effect]) |>
   gt() |>
   tab_header(title = "The participants' effects", subtitle = "Per parameter of the model") |>
@@ -143,20 +140,23 @@ tibble(Effect = names(igc_grouplevel_effects),
   cols_align("left")
 ```
 
-The predictors are coded as in the fits: the difference from −1 to 1 and the
-absolute strength from 0 to 1 over the range fitted, so the slope of the
-strength is the change from no illusion to the strongest illusion of the range.
-Each effect is a deviation of the participant from the population, on the
-link scale of its parameter, and the baseline a deviation from the
-participant's study, which has an intercept of its own. The outlier proportion
-has a baseline only. Baselines can be expected to be the most reliable: every
-trial informs them, where a slope rests on the contrast between trials.
+The predictors are coded as in the fits: the difference, as log(1 + Difference),
+from −1 to 1 and the absolute strength from 0 to 1 over the range fitted, so the
+slope of the strength is the change from no illusion to the strongest illusion
+of the range, and the middle difficulty is the middle of the range of
+log(1 + Difference). Each effect is a deviation of the participant from the
+population, on the link scale of its parameter, and the baseline a deviation
+from the participant's study, which has an intercept of its own. The outlier
+proportion has a baseline only. Baselines can be expected to be the most
+reliable: every trial informs them, where a slope rests on the contrast
+between trials.
 
 The model-based PSE is the one effect that is not a deviation. It is computed
 draw by draw from the participant's total coefficients on the drift
-(population + study + participant), in the raw units of the difference, at
-the same strength as the empirical PSE below (`igc_pse_strength`, half the
-strongest of the range). It is the illusion's strength expressed as the
+(population + study + participant), and converted from log(1 + Difference)
+back to the raw units of the difference. It is taken at the same strength as
+the empirical PSE below (`igc_pse_strength`, half the strongest of the range).
+It is the illusion's strength expressed as the
 physical difference it cancels. A precision common to all of a participant's
 drift coefficients cancels out of it. The raw strength slope keeps that
 precision: participants who see differences more sharply have steeper slopes
@@ -196,6 +196,14 @@ the two are similar, and the estimates should be used with caution; below
 0.5 the uncertainty dominates (the `performance` documentation). It rests on
 the estimates alone, so it is itself more reliable with more participants.
 
+The structure analysis takes the effects above 1/3 on every illusion, a
+looser cut-off than 0.5 (since 2026-12-10). At 1/3 the participants' estimates
+spread by about 0.7 of each one's uncertainty ($\sigma_B^2 = \mu_{\text{SE}}^2 / 2$).
+That is too little to rank participants one by one, but it leaves real
+differences between them, enough for correlations across some 2,000
+participants. The cost is that a correlation with such an effect is
+attenuated more than with a highly reliable one.
+
 ```{r}
 # D-vour of every effect of every parameter
 dvour_of <- function(tables) {
@@ -212,8 +220,9 @@ present <- intersect(names(illusions), names(grouplevel))
 
 # An effect is reliable when its D-vour is above the threshold on every
 # illusion that has a model. The structure analysis takes these effects, the
-# same ones on every illusion.
-reliable_threshold <- 0.5
+# same ones on every illusion. 1/3 (the user, 2026-12-10; 0.5 until then).
+reliable_threshold <- 1 / 3
+reliable_label <- "1/3"
 reliable_effects <- dvour |>
   summarise(Lowest = min(D_vour), .by = c(Component, Parameter)) |>
   filter(Lowest > reliable_threshold)
@@ -260,30 +269,41 @@ dvour |>
   dvour_wide() |>
   dvour_gt("Reliability of the participants' effects",
            "D-vour per illusion, from the most to the least reliable on every illusion", bold = TRUE) |>
-  tab_source_note(paste0("Lowest: the lowest D-vour of the illusions. Bold: above ", reliable_threshold,
+  tab_source_note(paste0("Lowest: the lowest D-vour of the illusions. Bold: above ", reliable_label,
                          " on every illusion, the effects of the structure analysis."))
 ```
 
+The same, drawn: each effect's D-vour on the three illusions, in the order of
+the table, joined by the range they span. Bold: the effects of the structure
+analysis. The background marks the ranges of D-vour: below the cut-off of
+the structure analysis (red), from it to 0.5 (yellow), from 0.5 to 0.75
+(yellow-green) and above 0.75 (green).
+
 ```{r}
 #| fig-width: 8
-#| fig-height: 7
+#| fig-height: 8
 
+# In the order of the table, its first row at the top
+dvour_order <- dvour_wide(dvour) |>
+  mutate(Label = paste0(Model_Parameter, ": ", Effect))
 dvour |>
-  mutate(Label = paste0(Model_Parameter, ": ", Effect)) |>
-  ggplot(aes(D_vour, reorder(Label, D_vour), colour = Model_Parameter)) +
-  annotate("rect", xmin = 0.75, xmax = 1, ymin = -Inf, ymax = Inf, fill = "#E8F5E9") +
-  annotate("rect", xmin = 0, xmax = 0.5, ymin = -Inf, ymax = Inf, fill = "#FFEBEE") +
-  geom_segment(aes(x = 0, xend = D_vour, yend = reorder(Label, D_vour)), linewidth = 0.4) +
-  geom_point(aes(shape = Effect), size = 2.5) +
-  facet_wrap(~ Illusion, scales = "free_y") +
-  scale_x_continuous(limits = c(0, 1), expand = c(0, 0)) +
-  scale_colour_manual(values = c(Drift = "#2196F3", "Drift Variability" = "#00BCD4", Boundary = "#4CAF50",
-                                 "Starting Point" = "#FF9800", "Non-Decision Time" = "#9C27B0",
-                                 "Outlier Proportion" = "#9E9E9E")) +
-  scale_shape_manual(values = c(18, 16, 17, 2, 15, 0, 8)) +
-  labs(x = "D-vour", y = NULL, colour = "Parameter", shape = "Effect") +
+  mutate(Label = factor(paste0(Model_Parameter, ": ", Effect), levels = rev(dvour_order$Label))) |>
+  ggplot(aes(D_vour, Label)) +
+  # Below the cut-off of the structure analysis (red), from it to 0.5
+  # (yellow), from 0.5 to 0.75 (yellow-green) and above (green)
+  annotate("rect", xmin = c(0, reliable_threshold, 0.5, 0.75), xmax = c(reliable_threshold, 0.5, 0.75, 1),
+           ymin = -Inf, ymax = Inf, fill = c("#FFEBEE", "#FFF6CC", "#EEF4D4", "#DDEFDD")) +
+  # The cut-off of the structure analysis
+  geom_vline(xintercept = reliable_threshold, linetype = "dashed", colour = "grey40", linewidth = 0.4) +
+  geom_line(aes(group = Label), colour = "grey55", linewidth = 0.5) +
+  geom_point(aes(colour = Illusion), size = 2.3) +
+  scale_x_continuous(limits = c(0, 1), breaks = c(0, 0.25, reliable_threshold, 0.5, 0.75, 1),
+                     labels = c("0", ".25", reliable_label, ".5", ".75", "1"), expand = c(0, 0.01)) +
+  scale_y_discrete(labels = \(x) bold_labels(x, dvour_order$Label[dvour_order$Reliable])) +
+  scale_colour_manual(values = illusion_colours) +
+  labs(x = "D-vour", y = NULL, colour = NULL) +
   theme_minimal() +
-  theme(panel.grid.major.y = element_blank(), strip.text = element_text(face = "bold"))
+  theme(panel.grid.minor = element_blank(), legend.position = "top")
 ```
 
 ### By Parameter and Effect
@@ -293,31 +313,51 @@ parameter or an effect is reliable as a whole.
 
 ```{r}
 #| fig-width: 9
-#| fig-height: 4
+#| fig-height: 5
 
 dvour |>
   ggplot(aes(Effect, Model_Parameter, fill = D_vour)) +
   geom_tile(colour = "white", linewidth = 1) +
-  geom_text(aes(label = sprintf("%.2f", D_vour)), size = 3.2) +
+  geom_text(aes(label = sprintf("%.2f", D_vour)), size = 3) +
   facet_wrap(~ Illusion) +
   scale_fill_gradientn(colours = c("#FFEBEE", "#FFF8E1", "#C8E6C9", "#2E7D32"), limits = c(0, 1),
                        name = "D-vour") +
-  scale_x_discrete(labels = \(x) str_wrap(x, 14)) +
   scale_y_discrete(limits = rev) +
   labs(x = NULL, y = NULL) +
   theme_minimal() +
-  theme(panel.grid = element_blank(), strip.text = element_text(face = "bold"))
+  theme(panel.grid = element_blank(), strip.text = element_text(face = "bold"),
+        axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
 ```
 
-## Every Term as Fitted
+### The Terms as Fitted
 
-For reference, the D-vour of the raw random effects, every term of every
-parameter, the intercepts (and the outlier proportion's) included.
+The effects above are made from the raw random effects, the terms as fitted.
+Two of the effects are terms themselves: the baseline is the intercept, and
+the difficulty the difference. The other four terms are not effects above,
+but combinations of them:
+
+- `Strength` is the average of the strength slopes of the two directions,
+  (incongruent + congruent) / 2: the effect of the illusion's strength,
+  whatever its direction.
+- `Strength:Effect` is their difference, incongruent − congruent: how much
+  the direction of the illusion matters, the illusion effect proper.
+- `Difference:Strength` and `Difference:Strength:Effect` are the same for
+  the interactions with the difference.
+
+Their D-vour cannot be derived from the effects', since it depends on how
+the two directions' slopes are correlated across participants. The drift's
+contrast between the directions, `Strength:Effect`, is about as reliable as
+the most reliable effects above, while the average of the two directions is
+much less so.
 
 ```{r}
+# The terms that are effects themselves (the baseline and the difficulty) are
+# left out: their D-vour is in the table above
+effect_terms <- unlist(map(keep(igc_grouplevel_effects, \(w) length(w) == 1), names), use.names = FALSE)
 dvour_of(map(grouplevel, "terms")) |>
+  filter(!Parameter %in% effect_terms) |>
   dvour_wide() |>
-  dvour_gt("Reliability of the random effects as fitted",
+  dvour_gt("Reliability of the other terms as fitted",
            "D-vour per illusion, from the most to the least reliable on every illusion", effect_label = "Term")
 ```
 
@@ -379,9 +419,12 @@ between two levels, so the slope is not estimable).
 ranges <- imap_dfr(igc_linear_ranges, \(r, ill) {
   tibble(Illusion_Type = ill, D_lo = r$difference[1], D_hi = r$difference[2], S_max = r$strength)
 })
-trials <- map_dfr(1:3, \(i) read.csv(paste0(data_path, "illusion_part", i, ".csv"))) |>
+# (trials_all: every trial of the three illusions, for the published studies'
+# indices of 5_correlates.qmd, at the end)
+trials_all <- map_dfr(1:3, \(i) read.csv(paste0(data_path, "illusion_part", i, ".csv"))) |>
   mutate(Illusion_Difference = abs(Illusion_Difference)) |>
-  inner_join(ranges, by = "Illusion_Type") |>
+  inner_join(ranges, by = "Illusion_Type")
+trials <- trials_all |>
   filter(Illusion_Difference >= D_lo - 1e-9, Illusion_Difference <= D_hi + 1e-9,
          abs(Illusion_Strength) <= S_max + 1e-9)
 
@@ -464,7 +507,6 @@ empirical |>
 # Their distributions across participants. The axes stop at the 1st and 99th
 # percentiles of each index, which the PSE and the JND can exceed by far when a
 # psychometric function is nearly flat.
-illusion_colours <- c("Müller-Lyer" = "#E91E63", "Vertical-Horizontal" = "#3F51B5", "Ebbinghaus" = "#009688")
 empirical |>
   pivot_longer(all_of(index_definitions$Index), names_to = "Index", values_to = "Value") |>
   filter(!is.na(Value)) |>
@@ -482,568 +524,1449 @@ empirical |>
         strip.text = element_text(face = "bold"), legend.position = "top")
 ```
 
-The indices are computed for every participant, but only those in a model
-(`grouplevel`, above) have parameters to compare them with: for now, every
-participant on Ebbinghaus and Müller-Lyer (their full fits), and the 50 of
-the test on Vertical-Horizontal.
-
-```{r}
-imap_dfr(grouplevel, \(g, ill) {
-  ids <- unique(as.data.frame(g$effects)$Level)
-  tibble(Illusion = illusions[[ill]],
-         `In the model` = length(ids),
-         `With empirical indices` = sum(ids %in% empirical$Participant[empirical$Illusion_Type == ill]))
-}) |>
-  gt() |>
-  tab_header(title = "Participants in both") |>
-  gt_style()
-```
-
 ## Structure Analysis
 
-How the model's participant-level effects relate to one another and to the
-empirical indices, on each illusion: one correlation matrix per illusion, of
-the model effects reliable on every illusion (a D-vour above
-`reliable_threshold` on each, above) and the empirical indices, over the
-participants of that illusion's model. The matrices hold the same variables,
-in the same order, so that they can be compared cell by cell. The question is
-whether the structure is the same on every illusion. The order is a
-hierarchical clustering of the absolute correlations averaged over the
-illusions (`correlation::cor_sort()` on 1 − mean |r|), so that variables that
-go together sit together, whether they rise or fall together.
+How the model's participant-level parameters relate to one another across
+the three illusions, and to the empirical indices. In four steps:
+
+1. **Redundant parameters**: on each illusion, the parameters that are
+   near-copies of another (|r| above `redundant_cutoff`) are removed.
+2. **Dimensions**: one hierarchical Exploratory Graph Analysis of the
+   parameters that remain, all illusions together.
+3. **Dimension scores**: each participant's score on each dimension.
+4. **One correlation matrix** of every model parameter of every illusion, the
+   dimension scores and the empirical indices.
+
+The model parameters are the effects reliable on every illusion (D-vour above
+`reliable_threshold` on each, above). Each is taken on each illusion as a
+variable of its own (`ML Drift: Baseline`, `VH Drift: Baseline`, ...), so that
+a dimension can gather the same parameter across illusions, or different
+parameters of one illusion. That needs the same participants in every model:
+everything here runs on the participants of all three full fits. The
+empirical indices stay out of the first step and of the EGA, and come in
+only in the matrix.
 
 Three choices:
-- The correlations are Spearman's, since several indices are skewed (RTs,
-  IES, the PSE and JND).
+
 - Every variable is centred within the participant's study first, on each
   illusion. The model's baselines are deviations from the study's intercept,
-  while the empirical indices also carry the differences between studies.
-  Centring both leaves the differences between participants of the same study
-  only, on both sides.
-- The illusions are not in the same matrix. Correlating them, participant by
-  participant, is for the dimension scores, once they are extracted from
-  these matrices. It needs the participants of one illusion's model to be in
-  the others' too, which the full fits will have (the tests drew their 50
-  participants on each illusion independently).
+  while the empirical indices (and the model-based PSE, made from the total
+  coefficients) also carry the differences between studies. Centring leaves
+  the differences between participants of the same study only, on both
+  sides.
+- Every variable is then **rank-normalised** over the participants: each
+  value is replaced by the quantile of the standard normal distribution at
+  its rank, Φ⁻¹((rank − ½) / n), the rank-based inverse normal
+  transformation. Several empirical indices have heavy tails, from a few
+  participants each: the RTs, the IES, the PSE and the JND (excess kurtosis
+  up to about 150, the IES on incongruent trials), and the outlier
+  proportions (about 4). The transformation keeps each variable's order and
+  makes its distribution normal.
+- The correlations are then **Pearson's, everywhere**: in the rule for the
+  redundant parameters, in the network of the EGA (GLASSO estimates a
+  Gaussian graphical model, whose input is a covariance matrix), in the
+  network scores (weighted sums of the variables) and in the matrix. On the
+  variables, they are within .06 of Spearman's ρ. Pearson's r on the raw
+  values would let the tails drive some of them ("Sensitivity to the
+  Correlation", below).
 
-The empirical indices have no reliability of their own here, so a weak
-correlation with one of them may only mean that it is noisy.
+The two last are the user's choice (2026-12-17), over Spearman's ρ on the
+raw values until then.
 
 ```{r}
 center_within_study <- TRUE
-
-# Each participant's model effects (posterior medians), long, for the effects
-# reliable on every illusion
-model_scores <- imap_dfr(grouplevel, \(g, ill) mutate(as.data.frame(g$effects), Illusion_Type = ill)) |>
-  semi_join(reliable_effects, by = c("Component", "Parameter")) |>
-  transmute(Participant = Level, Illusion_Type, Source = "Model",
-            Variable = paste0(parameter_labels[Component], ": ", Parameter), Value = Median)
-
-# Their empirical indices, on the illusions that have a model, for the
-# participants in it
-empirical_scores <- empirical |>
-  filter(Illusion_Type %in% names(grouplevel)) |>
-  semi_join(distinct(model_scores, Participant, Illusion_Type), by = c("Participant", "Illusion_Type")) |>
-  pivot_longer(all_of(index_definitions$Index), names_to = "Index", values_to = "Value") |>
-  transmute(Participant, Illusion_Type, Source = "Empirical",
-            Variable = index_definitions$Label[match(Index, index_definitions$Index)], Value)
+illusion_codes <- c(MullerLyer = "ML", VerticalHorizontal = "VH", Ebbinghaus = "Ebb")
+# Redundant parameters: the absolute correlation above which two parameters
+# of the same illusion are one variable twice. 0.95, i.e. more than 90% of
+# shared variance (the user, 2026-12-17; until then a Unique Variable
+# Analysis, with a weighted topological overlap above 0.5)
+redundant_cutoff <- 0.95
+# Of two redundant parameters, the one kept: the effect that comes first here
+redundant_priority <- c("Baseline", "Strength (incongruent)", "PSE", "Strength (congruent)", "Difficulty",
+                        "Difficulty x Strength (incongruent)", "Difficulty x Strength (congruent)")
+stopifnot(setequal(redundant_priority, igc_grouplevel_effect_names))
+# Resamples of the participants for the stability of the EGA
+boot_iter <- 500
 
 # Every participant's study, from the empirical indices (every participant
 # has them)
 studies_of <- distinct(empirical, Participant, Study)
 
-# Centred within study, on each illusion
-structure_long <- bind_rows(model_scores, empirical_scores) |>
+# The participants in every illusion's model
+shared <- Reduce(intersect, map(grouplevel[present], \(g) unique(as.data.frame(g$effects)$Level)))
+
+# The model parameters: the effects reliable on every illusion, in the order
+# of the parameters and of the effects
+param_effects <- reliable_effects |>
+  mutate(Component = factor(Component, levels = names(parameter_labels)),
+         Parameter = factor(Parameter, levels = igc_grouplevel_effect_names)) |>
+  arrange(Component, Parameter) |>
+  transmute(Model_Parameter = unname(parameter_labels[as.character(Component)]),
+            Effect = paste0(Model_Parameter, ": ", Parameter))
+
+# One variable per effect and illusion ("ML Drift: Baseline"), effect by effect
+vars_info <- expand_grid(param_effects, Illusion_Type = present) |>
+  mutate(Variable = paste(illusion_codes[Illusion_Type], Effect))
+param_vars <- vars_info$Variable
+
+# The rank-based inverse normal transformation: the normal quantile at each
+# value's rank, (rank - 1/2) / n, ties averaged, missing values left out
+rank_normal <- function(x) qnorm((rank(x, na.last = "keep") - 0.5) / sum(!is.na(x)))
+
+# Every variable, long: the model parameters (posterior medians) and the
+# empirical indices of each illusion, for the participants of every model,
+# centred within study on each illusion, then rank-normalised over the
+# participants (Value_raw: centred only, for the sensitivity analysis)
+pooled_long <- bind_rows(
+  imap_dfr(grouplevel[present], \(g, ill) mutate(as.data.frame(g$effects), Illusion_Type = ill)) |>
+    transmute(Participant = Level, Illusion_Type, Effect = paste0(parameter_labels[Component], ": ", Parameter),
+              Value = Median) |>
+    filter(Effect %in% param_effects$Effect),
+  empirical |>
+    filter(Illusion_Type %in% present) |>
+    pivot_longer(all_of(index_definitions$Index), names_to = "Index", values_to = "Value") |>
+    transmute(Participant, Illusion_Type, Effect = index_definitions$Label[match(Index, index_definitions$Index)],
+              Value)
+) |>
+  filter(Participant %in% shared) |>
   left_join(studies_of, by = "Participant") |>
   mutate(Value = if (center_within_study) Value - mean(Value, na.rm = TRUE) else Value,
-         .by = c(Illusion_Type, Variable, Study))
+         .by = c(Illusion_Type, Effect, Study)) |>
+  mutate(Value_raw = Value, Value = rank_normal(Value), .by = c(Illusion_Type, Effect)) |>
+  mutate(Variable = paste(illusion_codes[Illusion_Type], Effect))
 
-# The variables, the same on every illusion
-variables <- unique(structure_long$Variable)
-sources <- distinct(structure_long, Variable, Source)
+# One row per participant: rank-normalised, and centred only
+pooled_wide <- pooled_long |>
+  select(Participant, Variable, Value) |>
+  pivot_wider(names_from = Variable, values_from = Value)
+pooled_wide_raw <- pooled_long |>
+  select(Participant, Variable, Value_raw) |>
+  pivot_wider(names_from = Variable, values_from = Value_raw)
+stopifnot(identical(pooled_wide$Participant, pooled_wide_raw$Participant))
+```
 
-# Per illusion, one row per participant of its model, the variables in the
-# order of `variables`
-structure_wide <- map(set_names(present), \(ill) {
-  structure_long |>
+### Redundant Parameters
+
+Some parameters are near-copies of one another on the same illusion. The
+effects of a parameter are combinations of the same few random effects of
+one fit, and some of them hardly differ: the drift's baseline and its
+difficulty, or its strength when incongruent and when congruent, which
+mirror each other. Left in, such copies make the correlation matrix nearly
+singular, and a pair of them can form a dimension of its own.
+
+The rule: on each illusion, a parameter is removed when it correlates above
+`redundant_cutoff` in absolute value with a parameter already kept on that
+illusion. The parameters are taken in the order of `redundant_priority`, so
+that of two copies the more interpretable is kept, and the same one on every
+illusion where the two are copies: the baseline first (the parameter
+itself), then the strength when incongruent (the illusion's effect as it is
+usually studied), the PSE, the strength when congruent, the difficulty, and
+the interactions. A correlation of .95 is more than 90% of shared variance:
+only the pairs that measure the same thing twice are removed, not those that
+are merely related.
+
+The rule compares the parameters of one illusion only. The same parameter on
+two illusions comes from two separate fits, and a high correlation there is
+what a dimension across illusions is made of, not a redundancy.
+
+Until 2026-12-17, this step was a Unique Variable Analysis (`EGAnet::UVA()`,
+a weighted topological overlap above 0.5 in one network of all the
+parameters). In this nearly singular matrix the overlap followed the
+correlations poorly: pairs that correlate −.90 to −.99 had an overlap of .22
+to .48. It kept both the baseline and the difficulty of the Müller-Lyer
+drift (r = .99, overlap .46), which then formed a dimension that the two
+other illusions, where the same pair was removed, did not have. A lower
+cut-off did no better: 0.40 removed the strength when incongruent rather
+than its mirror on two illusions, and from 0.35 down the boundary of two
+illusions went (overlap .32 to .37 between illusions), and Response Caution
+with it.
+
+```{r}
+# The variables to remove: within each group (an illusion's variables, in the
+# order in which they are taken), each one that correlates above the cut-off
+# with one already kept. For each variable removed, the one kept in its place
+# (the first that it copies).
+redundant_reduce <- function(r, groups, cutoff = redundant_cutoff) {
+  twins <- character()
+  for (candidates in groups) {
+    kept <- character()
+    for (v in candidates) {
+      copy_of <- kept[abs(r[v, kept]) > cutoff]
+      if (length(copy_of) > 0) twins[v] <- copy_of[1] else kept <- c(kept, v)
+    }
+  }
+  twins
+}
+# An effect's place in the order of priority ("Drift: Baseline" -> Baseline)
+priority_of <- \(effect) match(sub("^.*: ", "", effect), redundant_priority)
+# Each illusion's parameters, in that order (the baselines first, ...)
+priority_groups <- map(set_names(present), \(ill) {
+  info <- filter(vars_info, Illusion_Type == ill)
+  info$Variable[order(priority_of(info$Effect))]
+})
+
+r_pooled <- cor(pooled_wide[param_vars])
+twin_of <- redundant_reduce(r_pooled, priority_groups)
+removed_vars <- names(twin_of)
+kept_vars <- setdiff(param_vars, removed_vars)
+
+# The strongest correlation between parameters of different illusions, which
+# the rule leaves alone
+same_illusion <- outer(vars_info$Illusion_Type, vars_info$Illusion_Type, `==`)
+cross <- which(abs(r_pooled) == max(abs(r_pooled[!same_illusion])) & !same_illusion, arr.ind = TRUE)[1, ]
+
+# The pairs of parameters above the cut-off on at least one illusion, with
+# their correlation and the parameter removed on each illusion
+flagged <- which(abs(r_pooled) > redundant_cutoff & same_illusion & upper.tri(r_pooled), arr.ind = TRUE)
+effect_pairs <- distinct(tibble(A = vars_info$Effect[flagged[, 1]], B = vars_info$Effect[flagged[, 2]]))
+copy_colour <- \(x) scales::col_numeric(c("white", "#FFE0B2", "#E65100"), domain = c(0, 1))(pmin(abs(x), 1))
+redundant_table <- pmap_dfr(effect_pairs, \(A, B) {
+  map_dfr(present, \(ill) {
+    va <- paste(illusion_codes[[ill]], A)
+    vb <- paste(illusion_codes[[ill]], B)
+    tibble(A = A, B = B, Illusion_Type = ill, r = r_pooled[va, vb],
+           Removed = case_when(va %in% removed_vars & vb %in% removed_vars ~ "both",
+                               va %in% removed_vars ~ A,
+                               vb %in% removed_vars ~ B,
+                               .default = "—"))
+  })
+}) |>
+  pivot_wider(names_from = Illusion_Type, values_from = c(r, Removed), names_glue = "{.value}__{Illusion_Type}")
+# Bold: the correlations above the cut-off
+reduce(paste0("r__", present), .init = gt(redundant_table), \(tab, col) {
+  tab_style(tab, cell_text(weight = "bold"),
+            cells_body(columns = all_of(col), rows = which(abs(redundant_table[[col]]) > redundant_cutoff)))
+}) |>
+  tab_header(title = "Redundant parameters",
+             subtitle = paste0("Pairs of parameters of the same illusion with |r| above ", redundant_cutoff,
+                               " on at least one illusion, among ", length(param_vars), " variables (",
+                               nrow(param_effects), " parameters × ", length(present), " illusions)")) |>
+  tab_spanner("r", columns = starts_with("r__", ignore.case = FALSE)) |>
+  tab_spanner("Removed", columns = starts_with("Removed__")) |>
+  cols_label(.list = c(list(A = "Parameter", B = "Redundant with"),
+                       setNames(as.list(rep(illusions[present], 2)),
+                                paste0(rep(c("r__", "Removed__"), each = length(present)), present)))) |>
+  fmt_number(starts_with("r__", ignore.case = FALSE), decimals = 3) |>
+  data_color(starts_with("r__", ignore.case = FALSE), fn = copy_colour) |>
+  tab_source_note(paste0("Bold: above the cut-off. Removed: the parameter left out on that illusion. ",
+                         length(kept_vars), " of ", length(param_vars), " variables remain. The strongest ",
+                         "correlation between two illusions, which the rule leaves alone: ",
+                         rownames(r_pooled)[cross[1]], " and ", colnames(r_pooled)[cross[2]], " (r = ",
+                         sprintf("%.2f", r_pooled[cross[1], cross[2]]), ").")) |>
+  gt_style()
+```
+
+### Dimensions
+
+Hierarchical EGA (`EGAnet::hierEGA()`) looks for dimensions at two levels:
+
+- **The lower order** is an EGA of the parameters: a GLASSO network of their
+  correlations, whose communities (Louvain, the most common over
+  1,000 runs) are the dimensions. Their number comes from the data, and every
+  parameter belongs to one.
+- **The higher order** is an EGA of the participants' scores on the
+  lower-order dimensions (network scores, below), which looks for the broader
+  dimensions that they form, with the same Louvain consensus.
+
+The consensus is the partition that Louvain finds most often over its 1,000
+runs (`consensus.method = "most_common"`, EGAnet's default for an EGA), at
+both levels and in the resamples: the user's choice (2026-12-17), over the
+partition of highest modularity. The two are the same here, at both levels:
+Louvain ends in one partition of the higher order in every run ("Sensitivity
+to the Correlation", below). They differed in the higher order until
+2026-12-17, with the redundant parameters of the Unique Variable Analysis.
+
+EGAnet compares the two by their total entropy fit index (TEFI, lower is
+better): whether the higher-order dimensions fit better than the lower-order
+ones on their own, correlated. The stability comes from `EGAnet::bootEGA()`,
+which re-estimates both levels on `boot_iter` resamples of the participants.
+It gives how often each number of dimensions comes up at each level, and how
+often each variable falls in its own dimension (item stability; above 0.75 is
+usually taken as stable). EGAnet 2.4.1 marks `hierEGA()` as experimental.
+
+```{r}
+# Louvain's consensus over its runs: the most common partition (the user,
+# 2026-12-17). EGAnet's default for an EGA, set here so that it is visible.
+louvain_consensus <- "most_common"
+# A workaround for EGAnet 2.4.1, whose plots look the width of an edge up in a
+# table of the weights from 0 to 1 (`rescale_edges()`), and fail on a network
+# loading above 1 ("incorrect edge.size value"). The standardised network
+# loadings are not bounded by 1, and one exceeds it here. bootEGA() builds
+# such a plot for the colours of its item stability, drawn or not, so it
+# fails with it. This computes the same width without the table. It changes
+# no estimate.
+assignInNamespace("rescale_edges", \(network, edge_size) round(abs(network), 4) * edge_size, ns = "EGAnet")
+set.seed(2026)
+hier_boot <- suppressWarnings(suppressMessages(EGAnet::bootEGA(
+  as.data.frame(pooled_wide[kept_vars]), corr = "pearson", model = "glasso", EGA.type = "hierEGA",
+  lower.algorithm = "louvain", higher.algorithm = "louvain", consensus.method = louvain_consensus,
+  scores = "network", iter = boot_iter, type = "resampling", seed = 2026, plot.itemStability = FALSE,
+  verbose = FALSE
+)))
+hier <- hier_boot$EGA
+# The communities as plain numbers in text: EGAnet pads the higher order's
+# names ("01") when there are more than nine
+as_id <- \(x) as.character(as.integer(x))
+lower_wc <- setNames(as_id(hier$lower_order$wc), names(hier$lower_order$wc))
+higher_wc <- setNames(as_id(hier$higher_order$wc), as_id(names(hier$higher_order$wc)))
+
+# A dimension's name: the parameters it gathers, the most frequent first, and
+# the illusion when they all come from one
+describe_dimension <- function(v) {
+  info <- filter(vars_info, Variable %in% v)
+  p <- count(info, Model_Parameter, sort = TRUE)$Model_Parameter
+  ills <- unique(info$Illusion_Type)
+  paste0(paste(p, collapse = " + "), if (length(ills) == 1) paste0(" (", illusion_codes[[ills]], ")") else "")
+}
+
+# The order of the lower-order dimensions within their higher-order ones (the
+# user, 2026-12-17: the graph below places them by their links): the one that
+# puts the most strongly linked next to each other in the higher order's
+# network, i.e. the largest sum of the absolute partial correlations between
+# neighbours, across the boundaries of the higher-order dimensions too. Among
+# the orders within `link_tolerance` of the best, the one closest to the
+# order of their first parameters (fewest pairs swapped), so that a
+# negligible gain does not reorder them.
+link_tolerance <- 0.05
+# In the graph, the distance between the centres of two successive
+# lower-order dimensions (inches): the closer the stronger their link, from
+# pitch_far when they are not linked to pitch_near from |r| = link_strong up
+pitch_near <- 1.35
+pitch_far <- 2.1
+link_strong <- 0.3
+link_net <- abs(hier$higher_order$network)
+dimnames(link_net) <- map(dimnames(link_net), as_id)
+permutations <- function(v) {
+  if (length(v) <= 1) return(list(v))
+  do.call(c, lapply(seq_along(v), \(i) lapply(permutations(v[-i]), \(p) c(v[i], p))))
+}
+link_order <- function(groups, w, tolerance = link_tolerance) {
+  first_order <- unlist(groups, use.names = FALSE)
+  options <- map(groups, permutations)
+  # Too many orders to try: the order of the first parameters
+  if (prod(lengths(options)) > 1e5) return(first_order)
+  combos <- as.matrix(expand.grid(map(options, seq_along)))
+  orders <- map(seq_len(nrow(combos)), \(k) unlist(map2(options, combos[k, ], \(o, j) o[[j]]), use.names = FALSE))
+  linked <- map_dbl(orders, \(o) sum(w[cbind(o[-length(o)], o[-1])]))
+  swapped <- map_dbl(orders, \(o) {
+    p <- match(first_order, o)
+    sum(outer(p, p, ">")[upper.tri(diag(length(p)))])
+  })
+  near_best <- which(linked >= max(linked) - tolerance)
+  orders[[near_best[order(swapped[near_best], -linked[near_best])[1]]]]
+}
+
+# The lower-order dimensions, numbered by their higher-order dimension (in the
+# order of their first parameters), then by their links (above)
+lower_dims <- tibble(Variable = names(lower_wc), Lower = unname(lower_wc)) |>
+  mutate(Position = match(Variable, kept_vars)) |>
+  summarise(First = min(Position), Members = list(Variable), .by = Lower) |>
+  mutate(Higher = unname(higher_wc[Lower])) |>
+  mutate(Higher_First = min(First), .by = Higher) |>
+  arrange(Higher_First, First)
+lower_placed <- link_order(split(lower_dims$Lower, factor(lower_dims$Higher, levels = unique(lower_dims$Higher))),
+                           link_net)
+lower_dims <- lower_dims |>
+  arrange(match(Lower, lower_placed)) |>
+  mutate(L_order = row_number(),
+         L = paste0("L", L_order),
+         Label = paste0(L, " ", map_chr(Members, describe_dimension)),
+         H = paste0("H", dense_rank(Higher_First))) |>
+  # A higher-order dimension's automatic label lists its lower-order ones by
+  # their automatic labels, not by their numbers only: the same numbers can
+  # hold other dimensions (the switch to rank-normalised Pearson moved two of
+  # them between higher-order dimensions, with "H2 (L3, L4, L5)" unchanged)
+  mutate(H_Label = paste0(H, " (", paste(Label, collapse = ", "), ")"), .by = Higher)
+
+# The dimensions' names: an interpretation in place of the automatic label
+# (the parameters a dimension gathers, or the lower-order dimensions). They
+# are keyed by the automatic label, so that a dimension that comes out
+# differently (other data, another EGA) keeps its automatic label rather than
+# take a name that is not its own. Reversed: the score is turned around, so
+# that it rises with what the name says (Dimension Scores, below).
+dimension_names <- tribble(
+  ~Automatic,                                                         ~Name,                        ~Reversed,
+  "H1 (L1 Drift (ML), L2 Boundary + Starting Point, L3 Drift (VH))", "Careful Responding",         FALSE,
+  paste0("H2 (L4 Outlier Proportion + Starting Point, L5 Non-Decision Time, L6 Drift Variability, ",
+         "L7 Drift (Ebb))"),                                          "Encoding Precision",         FALSE,
+  "L1 Drift (ML)",                                                    "Illusion Sensitivity (ML)",  FALSE,
+  "L2 Boundary + Starting Point",                                     "Response Caution",           FALSE,
+  "L3 Drift (VH)",                                                    "Illusion Sensitivity (VH)",  FALSE,
+  "L4 Outlier Proportion + Starting Point",                           "Attentional Lapses",         FALSE,
+  "L5 Non-Decision Time",                                             "Sensorimotor Latency",       FALSE,
+  "L6 Drift Variability",                                             "Evidence Fluctuation",       FALSE,
+  "L7 Drift (Ebb)",                                                   "Illusion Sensitivity (Ebb)", FALSE
+)
+# Since 2026-12-17 (the redundant parameters by their correlation, above):
+# seven lower-order dimensions and two higher-order ones. Until then, with
+# the Unique Variable Analysis, eight and three: the Müller-Lyer drift was two
+# dimensions (its baseline and difficulty, "Perceptual Efficiency (ML)", and
+# the illusion's effects), which made a higher-order dimension of their own
+# ("Evidence Strength (ML)"). They are one now, as on the two other
+# illusions, and it is in Careful Responding. Notes from before then number
+# the dimensions otherwise (L1 to L8, H1 to H3).
+# The two higher-order names are carried over, as their dimensions hold what
+# they held: Careful Responding the caution and the Vertical-Horizontal
+# sensitivity (now also the Müller-Lyer one, no longer the Ebbinghaus one),
+# Encoding Precision the non-decision time, the drift variability and the
+# lapses (now also the Ebbinghaus sensitivity, which does not load on it).
+# "Encoding Precision" (the user, 2026-12-17): "encoding" places it before
+# the decision, where the non-decision time, its strongest part, sits. The
+# name does not say that the time is long, so the text below does. It was
+# "Perceptual Precision", which said nothing of the time, and before that
+# "Slow, Consistent Processing", too close to Careful Responding.
+unnamed <- setdiff(c(lower_dims$Label, lower_dims$H_Label), dimension_names$Automatic)
+if (length(unnamed) > 0) message("Dimensions left with their automatic label: ", paste(unnamed, collapse = "; "))
+named <- \(code, automatic) {
+  name <- dimension_names$Name[match(automatic, dimension_names$Automatic)]
+  if_else(is.na(name), automatic, paste(code, name))
+}
+lower_dims <- lower_dims |>
+  mutate(Automatic = Label, H_Automatic = H_Label,
+         Reversed = Automatic %in% dimension_names$Automatic[dimension_names$Reversed],
+         H_Reversed = H_Automatic %in% dimension_names$Automatic[dimension_names$Reversed],
+         Label = named(L, Automatic), H_Label = named(H, H_Automatic))
+```
+
+The dimensions are named by what they gather and by what their scores go
+with among the empirical indices (the matrix below), each name saying what a
+high score means:
+
+- **Illusion Sensitivity (ML, VH, Ebb)**: the drift of one illusion, i.e.
+  its baseline, the effects of the illusion's strength on it and its PSE.
+  One dimension per illusion. Each goes with that illusion's effect on errors
+  and its PSE. On Vertical-Horizontal and Ebbinghaus, the baseline hardly
+  loads on it, and the dimension is the illusion's effect. On Müller-Lyer it
+  does load: there, the participants whose evidence builds up faster also
+  have it moved more by the illusion (r = −.79 between the baseline and the
+  strength when incongruent, the drift being negative towards the correct
+  response).
+- **Response Caution**: the boundary on the three illusions. It goes with
+  slower responses and fewer errors on all three.
+- **Attentional Lapses**: the proportion of outliers on the three illusions,
+  with more errors and coarser discrimination (JND).
+- **Sensorimotor Latency**: the non-decision time on the three illusions.
+- **Evidence Fluctuation**: the drift's variability from trial to trial on
+  the three illusions.
+- **Careful Responding** is caution with little sensitivity to the
+  Müller-Lyer and Vertical-Horizontal illusions. It goes with slower
+  responses and fewer errors, and with fewer lapses: these load on it too,
+  though less than on Encoding Precision, to which they belong (Dimension
+  Scores, below).
+- **Encoding Precision** is mostly a long non-decision time, with a
+  consistent drift and few lapses: more time spent before the decision,
+  evidence that varies less from trial to trial, and fewer responses at
+  random. It goes with slower responses, but hardly from caution, as in
+  Careful Responding: its score correlates weakly with Response Caution. It
+  also goes with finer discrimination (JND) on the three illusions. Its name
+  reads the non-decision time as time spent encoding the stimulus, which the
+  model cannot tell apart from the time spent executing the response: an
+  interpretation, resting on what that time goes with. The Ebbinghaus
+  sensitivity is counted in it, but does not load on it: it goes with
+  neither higher-order dimension.
+
+The higher order is the weak part of this structure. The lower-order
+dimensions are the same under the three correlations and in nearly all the
+resamples, but which higher-order dimension the lapses and the Ebbinghaus
+sensitivity fall in changes with the correlation ("Sensitivity to the
+Correlation", below, which also gives what other methods and the studies
+taken one by one find): the lapses go with caution as much as with the
+non-decision time, and the Ebbinghaus sensitivity with hardly anything.
+
+```{r}
+# The number of dimensions at each level, its stability, and the fit of each
+dims_row <- function(level) {
+  b <- hier_boot[[level]]
+  f <- b$frequency
+  n <- hier[[level]]$n.dim
+  tibble(Dimensions = n, Boot_median = b$summary.table$median.dim,
+         Boot_range = paste0(b$summary.table$Lower.Quantile, "–", b$summary.table$Upper.Quantile),
+         Boot_same = sum(f$Frequency[f[[1]] == n]), TEFI = hier[[level]]$TEFI)
+}
+bind_rows(`Lower order` = dims_row("lower_order"), `Higher order` = dims_row("higher_order"), .id = "Level") |>
+  gt() |>
+  tab_header(title = "The dimensions of the model parameters",
+             subtitle = paste0("Hierarchical EGA of ", length(kept_vars), " variables, ", nrow(pooled_wide),
+                               " participants, and over ", boot_iter, " resamples of the participants")) |>
+  tab_spanner("Resamples", c(Boot_median, Boot_range, Boot_same)) |>
+  cols_label(Level = "", Boot_median = "Median", Boot_range = "95% range", Boot_same = "Same number") |>
+  fmt_percent(Boot_same, decimals = 0) |>
+  fmt_number(TEFI, decimals = 1) |>
+  tab_source_note(paste0("EGAnet: \"", attr(hier, "methods")$interpretation, "\"")) |>
+  gt_style()
+
+# Each variable: its dimension at each level, and its item stability there
+stability <- map(hier_boot$stability, \(s) s$item.stability$item.stability$empirical.dimensions)
+tibble(Variable = kept_vars, Lower = unname(lower_wc[kept_vars])) |>
+  left_join(select(lower_dims, Lower, L_order, Label, H_Label), by = "Lower") |>
+  mutate(Lower_Stability = unname(stability$lower_order[Variable]),
+         Higher_Stability = unname(stability$higher_order[Variable])) |>
+  arrange(L_order) |>
+  select(Label, Variable, H_Label, Lower_Stability, Higher_Stability) |>
+  gt(groupname_col = "Label") |>
+  tab_header(title = "The parameters in the dimensions",
+             subtitle = "Grouped by their lower-order dimension; item stability over the resamples") |>
+  tab_spanner("Item stability", c(Lower_Stability, Higher_Stability)) |>
+  cols_label(H_Label = "Higher-order dimension", Lower_Stability = "Lower order", Higher_Stability = "Higher order") |>
+  fmt_number(ends_with("_Stability"), decimals = 2) |>
+  data_color(ends_with("_Stability"), fn = dvour_colour) |>
+  gt_style()
+```
+
+### Dimension Scores
+
+Each participant's score on each dimension. At the lower order, they are the
+network scores of the EGA: the participant's parameters weighted by their
+network loadings on the dimension. At the higher order, the same is made from
+the lower-order scores. A score's sign is arbitrary, so each is turned to
+rise with the variable that loads most on it, and then turned around where
+its name asks for it (`dimension_names`, above). None is at present: each
+illusion's sensitivity rises with the effect of the strength when
+incongruent on the drift, or with the drift's PSE. The fits code an error as
+the upper boundary, so their drift is negative towards the correct response,
+and a baseline that builds up faster is a more negative one. The table gives
+how much each
+lower-order dimension loads on each higher-order one (the network loadings
+of its score), signed as the scores are turned, so that a negative loading
+means that the dimension falls as the higher-order one rises.
+
+```{r}
+lower_scores <- hier$parameters$lower_scores
+higher_net <- suppressMessages(EGAnet::net.scores(lower_scores, A = hier$higher_order))
+higher_scores <- higher_net$scores$std.scores
+stopifnot(nrow(lower_scores) == nrow(pooled_wide))
+# The dimensions' names as plain numbers in text (as_id, above)
+lower_loadings <- hier$parameters$lower_loadings
+higher_loadings <- higher_net$loadings$std
+colnames(lower_scores) <- as_id(colnames(lower_scores))
+colnames(lower_loadings) <- as_id(colnames(lower_loadings))
+colnames(higher_scores) <- as_id(colnames(higher_scores))
+dimnames(higher_loadings) <- map(dimnames(higher_loadings), as_id)
+
+# A score turned to rise with the member that loads most on it
+orient <- function(score, members, loadings, data) {
+  top <- members[which.max(abs(loadings[members]))]
+  if (cor(score, data[[top]], use = "pairwise.complete.obs") < 0) -score else score
+}
+lower_oriented <- map(set_names(lower_dims$Lower), \(k) {
+  orient(lower_scores[, k], names(lower_wc)[lower_wc == k], lower_loadings[, k], pooled_wide)
+})
+higher_ids <- unique(lower_dims$Higher)
+higher_oriented <- map(set_names(higher_ids), \(j) {
+  orient(higher_scores[, j], names(higher_wc)[higher_wc == j], higher_loadings[, j], as_tibble(lower_oriented))
+})
+
+# One column per dimension, the higher-order ones first, named by their labels
+higher_labels <- distinct(lower_dims, Higher, H_Label)
+dim_scores <- bind_cols(Participant = pooled_wide$Participant,
+                        setNames(as_tibble(higher_oriented[higher_labels$Higher]), higher_labels$H_Label),
+                        setNames(as_tibble(lower_oriented[lower_dims$Lower]), lower_dims$Label))
+# Turned around where the name asks for it
+reversed <- unique(c(lower_dims$Label[lower_dims$Reversed], lower_dims$H_Label[lower_dims$H_Reversed]))
+dim_scores <- mutate(dim_scores, across(all_of(reversed), \(x) -x))
+score_vars <- setdiff(names(dim_scores), "Participant")
+
+# The lower-order dimensions' loadings on the higher-order ones, signed as the
+# scores are turned (EGAnet's are signed as its own scores), so that they
+# agree with the names
+lower_turn <- map_dbl(set_names(lower_dims$Lower), \(k) {
+  sign(cor(dim_scores[[lower_dims$Label[lower_dims$Lower == k]]], lower_scores[, k]))
+})
+higher_turn <- map_dbl(set_names(higher_labels$Higher), \(j) {
+  sign(cor(dim_scores[[higher_labels$H_Label[higher_labels$Higher == j]]], higher_scores[, j]))
+})
+higher_loadings_turned <- higher_loadings[lower_dims$Lower, higher_labels$Higher, drop = FALSE] *
+  outer(lower_turn[lower_dims$Lower], higher_turn[higher_labels$Higher])
+dimnames(higher_loadings_turned) <- list(lower_dims$Label, higher_labels$H_Label)
+
+loadings_table <- as_tibble(higher_loadings_turned, rownames = "Dimension") |>
+  gt() |>
+  tab_header(title = "The lower-order dimensions in the higher order",
+             subtitle = "Standardised network loadings of their scores, signed as the scores are turned") |>
+  cols_label(Dimension = "") |>
+  fmt_number(-Dimension, decimals = 2) |>
+  tab_source_note("Bold: the loading on the dimension's own higher-order dimension.") |>
+  gt_style()
+for (i in seq_len(nrow(lower_dims))) {
+  loadings_table <- tab_style(loadings_table, cell_text(weight = "bold"),
+                              cells_body(columns = all_of(lower_dims$H_Label[i]), rows = i))
+}
+loadings_table
+```
+
+### The Two Levels, Drawn
+
+The two levels, drawn as one graph, the higher order above the lower:
+
+- **At the bottom**, the network of the parameters. Each node is a parameter
+  of an illusion, and the parameters of a lower-order dimension sit in a
+  ring, on a patch of the dimension's colour.
+- **At the top**, the network of the lower-order dimensions' scores. Each
+  dimension is a box in its colour, joined by a line to its ring of
+  parameters. The line is as wide as the dimension's loading on its
+  higher-order dimension (the table above), on the scale of the edges, and
+  dashed when the loading is negative.
+- **The pale areas** are the higher-order dimensions: at the top around
+  their lower-order dimensions, at the bottom around the parameters of these.
+  Each has a family of colours (blues, browns to gold, and teals for a
+  third), and its lower-order dimensions are the steps of that family, from
+  dark to light.
+
+An edge is a partial correlation of the GLASSO network: grey and solid when
+positive, red and dashed when negative, wider and darker the stronger it is,
+on one scale for both levels. Between two lower-order dimensions, its sign
+is that of their scores as they are turned (above), so that it agrees with
+their names and with the matrix below. Between two parameters, it is that of
+the parameters as the fits code them. The lower-order dimensions follow
+their links in the higher order (the user, 2026-12-17). They run from left to
+right by higher-order dimension, each in the order that puts the most
+strongly linked next to each other (the largest sum of the absolute partial
+correlations between neighbours, which also sets their numbers), and two
+neighbours are closer the stronger their link: from
+`r pitch_near` inch apart when it reaches |r| = `r link_strong` to
+`r pitch_far` inches when they are not linked. A dimension with weak links,
+such as the Ebbinghaus sensitivity, therefore stands apart, and one linked
+to both of its neighbours, such as Response Caution, between the
+Müller-Lyer and Vertical-Horizontal sensitivities, sits between them. The
+links that
+are not between neighbours are the edges of the top band. The rows only
+leave room for the rings, and within a ring the parameters sit around it,
+the most strongly linked next to each other. The nodes are named by the illusion, the
+parameter (DV: drift variability, Bound: boundary, SP: starting point, NDT:
+non-decision time, Outl: outlier proportion) and the effect (base: baseline,
+diff: difficulty, S inc and S con: the strength when incongruent and
+congruent, DxS: difficulty × strength). The figure is also saved for the
+paper (`paper/figures/study2_structure.png`).
+
+```{r}
+#| fig-width: 12
+#| fig-height: 7.2
+#| fig-dpi: 200
+
+# Short names for the nodes: the illusion, the parameter and the effect
+parameter_short <- c(Drift = "Drift", "Drift Variability" = "DV", Boundary = "Bound", "Starting Point" = "SP",
+                     "Non-Decision Time" = "NDT", "Outlier Proportion" = "Outl")
+effect_short <- c(Baseline = "base", Difficulty = "diff", "Strength (incongruent)" = "S inc",
+                  "Strength (congruent)" = "S con", "Difficulty x Strength (incongruent)" = "DxS inc",
+                  "Difficulty x Strength (congruent)" = "DxS con", PSE = "PSE")
+short_name <- function(variable) {
+  info <- vars_info[match(variable, vars_info$Variable), ]
+  paste(illusion_codes[info$Illusion_Type], parameter_short[info$Model_Parameter],
+        effect_short[sub("^.*: ", "", info$Effect)], sep = "\n")
+}
+
+# The dimensions' colours, here and in the correlation matrix below. One
+# family per higher-order dimension (dark, middle, light), and one step of it
+# per lower-order dimension. The three families stay apart under the common
+# colour-vision deficiencies, and the steps of a family differ in lightness.
+# Neither the red nor the blue of the matrix is among them.
+dimension_families <- list(c("#0B4F8A", "#3D8FD1", "#A6CFEE"),  # blues
+                           c("#A2400C", "#EE7A1C", "#F8C15C"),  # brown to gold
+                           c("#00594C", "#00A087", "#8AD6C4"))  # teals
+family_steps <- function(family, n) {
+  if (n == 1) return(family[2])
+  if (n == 2) return(c(family[1], colorRampPalette(family[2:3])(3)[2]))
+  colorRampPalette(family)(n)
+}
+h_levels <- unique(lower_dims$H)
+# More higher-order dimensions than families: evenly spaced hues instead
+if (length(h_levels) > length(dimension_families)) {
+  dimension_families <- map(scales::hue_pal(l = 55)(length(h_levels)),
+                            \(col) c(colorspace::darken(col, 0.4), col, colorspace::lighten(col, 0.5)))
+}
+higher_colours <- setNames(map_chr(dimension_families[seq_along(h_levels)], 2), h_levels)
+lower_colours <- lower_dims |>
+  mutate(Colour = family_steps(dimension_families[[match(H[1], h_levels)]], n()), .by = H) |>
+  select(Label, Colour) |>
+  deframe()
+# White or dark text, whichever reads best on a fill
+text_on <- \(fill) if_else(colorspace::contrast_ratio(fill, "white") >= 4, "white", "grey10")
+# The edges: the sign by the colour and by the line, so that it survives a
+# greyscale print
+sign_colours <- c(positive = "#37474F", negative = "#C62828")
+sign_linetypes <- c(positive = "solid", negative = "31")
+
+# The layout, in inches at the size of the figure
+node_r <- 0.35     # the radius of a parameter's node
+node_gap <- 0.88   # between the centres of two neighbours of a ring
+# (pitch_near, pitch_far and link_strong, between two successive lower-order
+# dimensions: with their order, in Dimensions, above)
+lower_dy <- 1.2    # the two rows of rings, above and below 0
+upper_y <- 4.45    # the higher order's band, and its two rows
+upper_dy <- 0.62
+box_w <- 0.62      # half the size of a lower-order dimension's box, roughly
+box_h <- 0.30
+
+# The order of a dimension's parameters around its ring: the one that puts
+# the most strongly linked ones next to each other
+orders_of <- function(v) {
+  if (length(v) <= 1) return(matrix(v, 1))
+  do.call(rbind, lapply(seq_along(v), \(i) cbind(v[i], orders_of(v[-i]))))
+}
+ring_order <- function(w) {
+  n <- nrow(w)
+  if (n <= 3) return(seq_len(n))
+  if (n > 7) return(hclust(as.dist(max(w) - w))$order)
+  orders <- cbind(1, orders_of(2:n))
+  orders[which.max(apply(orders, 1, \(o) sum(w[cbind(o, c(o[-1], o[1]))]))), ]
+}
+
+# The lower-order dimensions: their ring of parameters (cx, cy) on two rows
+# in turn, and their box in the higher order's band straight above (ux, uy).
+# They come in the order of their links (lower_dims), each as far from the
+# previous one as their link is weak (pitch_near to pitch_far).
+neighbour_link <- link_net[cbind(head(lower_dims$Lower, -1), lower_dims$Lower[-1])]
+dimension_nodes <- lower_dims |>
+  mutate(Colour = unname(lower_colours[Label]),
+         Row = if_else(L_order %% 2 == 1, 1, -1),
+         cx = c(0, cumsum(pitch_far - (pitch_far - pitch_near) * pmin(1, neighbour_link / link_strong))),
+         cy = Row * lower_dy, ux = cx, uy = upper_y + Row * upper_dy)
+
+# The parameters, around the ring of their dimension
+lower_network <- hier$lower_order$network
+parameter_nodes <- pmap_dfr(dimension_nodes, \(Members, cx, cy, Label, H, Colour, ...) {
+  n <- length(Members)
+  members <- Members[ring_order(abs(lower_network[Members, Members, drop = FALSE]))]
+  radius <- if (n == 1) 0 else node_gap / (2 * sin(pi / n))
+  angle <- pi / 2 + (if (n %% 2 == 0) pi / n else 0) - 2 * pi * (seq_len(n) - 1) / n
+  tibble(Variable = members, Name = short_name(members), Label = Label, H = H, Colour = Colour,
+         x = cx + radius * cos(angle), y = cy + radius * sin(angle))
+})
+
+# The outline of a group of points: the convex hull of circles around them
+outline <- function(x, y, r) {
+  a <- seq(0, 2 * pi, length.out = 49)[-1]
+  points <- tibble(x = rep(x, each = length(a)) + r * cos(a), y = rep(y, each = length(a)) + r * sin(a))
+  points[chull(points$x, points$y), ]
+}
+# A lower-order dimension's patch, under its parameters
+patches <- parameter_nodes |>
+  group_by(Label, Colour) |>
+  group_modify(\(d, key) outline(d$x, d$y, node_r + 0.13)) |>
+  ungroup()
+# The higher-order dimensions: around their parameters, and around the boxes
+# of their lower-order dimensions (their four corners)
+lower_hulls <- parameter_nodes |>
+  group_by(H) |>
+  group_modify(\(d, key) outline(d$x, d$y, node_r + 0.32)) |>
+  ungroup()
+upper_hulls <- dimension_nodes |>
+  group_by(H) |>
+  group_modify(\(d, key) outline(rep(d$ux, each = 4) + c(-1, 1, -1, 1) * box_w,
+                                 rep(d$uy, each = 4) + c(-1, -1, 1, 1) * box_h, 0.22)) |>
+  ungroup()
+# Their titles: centred over their area (until 2026-12-17, H1 stayed on the
+# left of its own: it was the two Müller-Lyer drift dimensions, narrower than
+# its title)
+hull_labels <- summarise(upper_hulls, x = mean(range(x)), y = max(y), .by = H) |>
+  mutate(hjust = 0.5) |>
+  left_join(distinct(lower_dims, H, H_Label), by = "H")
+# The line from a lower-order dimension's box down to its patch, as wide as
+# the dimension's loading on its higher-order dimension, and dashed when that
+# is negative (as the edges)
+trunks <- dimension_nodes |>
+  left_join(summarise(patches, top = max(y), .by = Label), by = "Label") |>
+  mutate(Loading = higher_loadings_turned[cbind(Label, H_Label)],
+         Sign = if_else(Loading < 0, "negative", "positive")) |>
+  select(Colour, x = ux, y = uy, yend = top, Loading, Sign)
+
+# A network's non-zero edges, with their sign and the positions of their ends
+edge_table <- function(net, positions) {
+  idx <- which(upper.tri(net) & net != 0, arr.ind = TRUE)
+  from <- positions[match(rownames(net)[idx[, 1]], positions$id), ]
+  to <- positions[match(rownames(net)[idx[, 2]], positions$id), ]
+  tibble(Edge = seq_len(nrow(idx)), Sign = if_else(net[idx] > 0, "positive", "negative"), Strength = abs(net[idx]),
+         x = from$x, y = from$y, xend = to$x, yend = to$y) |>
+    arrange(Strength)
+}
+lower_edges <- edge_table(lower_network, select(parameter_nodes, id = Variable, x, y))
+# The higher order: the network of the lower-order dimensions' scores. An
+# edge between two boxes of the same row is bowed away from the other row, as
+# a straight one would run through the boxes between them.
+higher_network <- hier$higher_order$network
+dimnames(higher_network) <- map(dimnames(higher_network), as_id)
+# Its signs are those of EGAnet's scores, which are arbitrary: each edge is
+# given the sign it has between the scores as they are turned (lower_turn,
+# Dimension Scores)
+higher_network <- higher_network * outer(lower_turn[rownames(higher_network)], lower_turn[colnames(higher_network)])
+higher_edges <- edge_table(higher_network, select(dimension_nodes, id = Lower, x = ux, y = uy)) |>
+  pmap_dfr(\(Edge, Sign, Strength, x, y, xend, yend) {
+    t <- seq(0, 1, length.out = 40)
+    bow <- if (abs(y - yend) < 1e-9) sign(y - upper_y) * min(0.1 * abs(xend - x), 0.45) else 0
+    tibble(Edge, Sign, Strength, x = x + t * (xend - x), y = y + t * (yend - y) + 4 * bow * t * (1 - t))
+  })
+# One scale of strength for the edges of both levels and the loadings
+max_strength <- max(abs(lower_network), abs(higher_network), abs(trunks$Loading))
+
+structure_plot <- ggplot() +
+  # The higher-order dimensions: pale areas, without an outline (the user,
+  # 2026-12-17: the dashed outlines made the figure busy)
+  geom_polygon(data = lower_hulls, aes(x, y, group = H, fill = I(higher_colours[H])),
+               alpha = 0.07, colour = NA, show.legend = FALSE) +
+  geom_polygon(data = upper_hulls, aes(x, y, group = H, fill = I(higher_colours[H])),
+               alpha = 0.07, colour = NA, show.legend = FALSE) +
+  geom_text(data = hull_labels, aes(x, y, label = H_Label, hjust = hjust,
+                                    colour = I(colorspace::darken(higher_colours[H], 0.3))),
+            vjust = -0.6, fontface = "bold", size = 4.4, show.legend = FALSE) +
+  # The lower-order dimensions' patches, and the lines to their boxes
+  geom_polygon(data = patches, aes(x, y, group = Label, fill = I(Colour)), alpha = 0.16, show.legend = FALSE) +
+  geom_segment(data = trunks, aes(x, y, xend = x, yend = yend, colour = I(Colour), linewidth = abs(Loading),
+                                  linetype = Sign),
+               lineend = "butt", show.legend = FALSE) +
+  # The two networks
+  geom_segment(data = lower_edges, aes(x, y, xend = xend, yend = yend, colour = Sign, linetype = Sign,
+                                       linewidth = Strength, alpha = Strength)) +
+  geom_path(data = higher_edges, aes(x, y, group = Edge, colour = Sign, linetype = Sign, linewidth = Strength,
+                                     alpha = Strength)) +
+  # The parameters, and the lower-order dimensions
+  ggforce::geom_circle(data = parameter_nodes, aes(x0 = x, y0 = y, r = node_r, fill = I(Colour)), colour = "white",
+                       linewidth = 0.7, show.legend = FALSE) +
+  geom_text(data = parameter_nodes, aes(x, y, label = Name, colour = I(text_on(Colour))), size = 2.9,
+            lineheight = 0.82, show.legend = FALSE) +
+  geom_label(data = dimension_nodes, aes(ux, uy, label = str_wrap(Label, 15), fill = I(Colour),
+                                         colour = I(text_on(Colour))),
+             size = 3.3, fontface = "bold", lineheight = 0.85, label.padding = unit(0.4, "lines"),
+             label.r = unit(0.35, "lines"), border.colour = "white", linewidth = 0.6,
+             show.legend = FALSE) +
+  annotate("text", x = min(lower_hulls$x) - 0.25, y = c(upper_y, 0), label = c("Higher order", "Lower order"),
+           angle = 90, vjust = 0, colour = "grey45", fontface = "bold", size = 4.2) +
+  # No legend: the paper's caption explains the edges (as the text above does)
+  scale_colour_manual(values = sign_colours) +
+  scale_linetype_manual(values = sign_linetypes) +
+  scale_linewidth(range = c(0.15, 3.2), limits = c(0, max_strength)) +
+  scale_alpha(range = c(0.12, 0.95), limits = c(0, max_strength)) +
+  coord_fixed(clip = "off") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "none", plot.margin = margin(8, 8, 4, 8))
+
+# The height that fits the layout at a width of 12 inches: coord_fixed keeps
+# the aspect, so a taller figure only adds white bands above and below
+panel <- ggplot_build(structure_plot)$layout$panel_params[[1]]
+structure_height <- (12 - 16 / 72.27) * diff(panel$y.range) / diff(panel$x.range) + 12 / 72.27
+paper_dir <- if (dir.exists("../paper")) "../paper/figures/" else "paper/figures/"
+ggsave(paste0(paper_dir, "study2_structure.png"), structure_plot, width = 12, height = structure_height, dpi = 300,
+       bg = "white",
+       device = ragg::agg_png)
+structure_plot
+```
+
+### All the Variables Together
+
+One matrix of every model parameter of every illusion (the redundant ones
+included), the dimension scores (bold) and the empirical indices of every
+illusion (italics, dark orange): Pearson correlations over the participants of all three models,
+pairwise, every variable centred within study and rank-normalised (the dimension scores are made
+from the rank-normalised parameters). The three kinds of variables
+are mixed, in the order of a hierarchical clustering of their absolute
+correlations (complete linkage on 1 − |r|), so that the variables that go
+together sit together, whether they rise or fall together.
+
+The frames are the main clusters: those of the same tree, cut at 1 − |r| =
+`cluster_cut`, with at least `cluster_min` variables. With complete linkage,
+every two variables of a frame correlate above 1 − `cluster_cut` in absolute
+value (|r| > .30). A frame takes the colour of the dimension whose score
+falls in it, the same as in the graph above. A cluster that holds the scores
+of several lower-order dimensions of the same higher-order dimension takes
+the latter's colour, and its two branches in the tree are framed inside it,
+over its own frame, each in the colour of its lower-order dimension when it
+holds one. A cluster
+with no dimension score in it is framed in dark grey. The frames are drawn
+just outside their tiles.
+
+The frames are nested only where the matrix's own clustering agrees with the
+hierarchy of the EGA. The two differ in kind: the matrix clusters the
+correlations of all the variables, the indices included, while the higher
+order of the EGA comes from the partial correlations of the lower-order
+scores. A higher-order dimension whose lower-order dimensions do not sit
+together in the matrix has no frame of its own.
+
+```{r}
+#| fig-width: 17
+#| fig-height: 16.5
+#| fig-dpi: 130
+#| column: screen-inset
+#| warning: false
+
+index_vars <- expand_grid(Index = index_definitions$Label, Illusion_Type = present) |>
+  mutate(Variable = paste(illusion_codes[Illusion_Type], Index))
+matrix_data <- inner_join(dim_scores, pooled_wide, by = "Participant")
+r_all <- cor(matrix_data[c(score_vars, param_vars, index_vars$Variable)], use = "pairwise.complete.obs")
+
+# The order: hierarchical clustering (complete linkage) of the absolute
+# correlations. The distance between two variables is 1 - |r|, so that
+# strongly related ones sit together whatever the sign of the relation
+# ((1 - r) / 2 would put r = -.9 as far apart as possible). It is the order
+# of correlation::cor_sort(1 - abs(r_all), distance = "raw"), with the tree
+# kept for the clusters.
+matrix_tree <- hclust(as.dist(1 - abs(r_all)), method = "complete")
+matrix_vars <- rownames(r_all)[matrix_tree$order]
+# The names on the axes: the dimension scores in bold, the empirical indices
+# in italics and in dark orange (plotmath, as bold_labels(); one colour per
+# label is not official in element_text(), and warns)
+index_colour <- "#B45309"
+matrix_labels <- \(x) as.expression(map(x, \(l) {
+  if (l %in% score_vars) bquote(bold(.(l))) else if (l %in% index_vars$Variable) bquote(italic(.(l))) else l
+}))
+label_colours <- \(x) if_else(x %in% index_vars$Variable, index_colour, "grey30")
+
+# The clusters to frame: the same tree, cut at 1 - |r| = cluster_cut, those
+# of at least cluster_min variables. They are runs of neighbours in the
+# matrix, as they are branches of the tree that orders it.
+cluster_cut <- 0.7
+cluster_min <- 3
+# A cluster's dimension, for its colour: the lower-order dimension whose
+# score it holds, the higher-order dimension when it holds the scores of
+# several of its lower-order dimensions, and none otherwise
+no_dimension <- "No dimension score"
+frame_dimension <- function(variables) {
+  lower <- intersect(variables, lower_dims$Label)
+  higher <- unique(lower_dims$H_Label[lower_dims$Label %in% lower])
+  if (length(lower) == 1) lower else if (length(lower) > 1 && length(higher) == 1) higher else no_dimension
+}
+matrix_position <- setNames(seq_along(matrix_vars), matrix_vars)
+frame_of <- \(variables) tibble(Start = min(matrix_position[variables]), End = max(matrix_position[variables]),
+                                Size = length(variables), Dimension = frame_dimension(variables))
+cluster_members <- split(matrix_vars, cutree(matrix_tree, h = cluster_cut)[matrix_vars]) |>
+  keep(\(v) length(v) >= cluster_min)
+cluster_frames <- map_dfr(cluster_members, frame_of)
+# Inside a cluster framed as a higher-order dimension: its two branches in
+# the tree (the tree cut just under the height at which they merge), each
+# framed as the lower-order dimension it holds, if it holds one
+merge_height <- cophenetic(matrix_tree) |> as.matrix()
+# (none, when no cluster holds several lower-order scores of one higher-order
+# dimension: an empty table with the frames' columns then)
+inner_frames <- cluster_members |>
+  keep(\(v) frame_dimension(v) %in% lower_dims$H_Label) |>
+  map_dfr(\(v) {
+    branches <- cutree(matrix_tree, h = max(merge_height[v, v]) - 1e-9)[v]
+    map_dfr(split(v, branches), frame_of)
+  })
+inner_frames <- bind_rows(cluster_frames[0, ], inner_frames) |>
+  filter(Size > 1, Dimension %in% lower_dims$Label)
+# The legend: one list, in the order of the frames down the matrix (a
+# cluster's frame before those inside it), the clusters with no dimension
+# score last, as they are several
+legend_entries <- bind_rows(cluster_frames, inner_frames) |>
+  arrange(Start, desc(Size)) |>
+  pull(Dimension) |>
+  unique()
+legend_entries <- c(setdiff(legend_entries, no_dimension), intersect(no_dimension, legend_entries))
+frame_colours <- c(setNames(higher_colours[lower_dims$H], lower_dims$H_Label), lower_colours,
+                   setNames("grey25", no_dimension))[legend_entries]
+n_vars <- length(matrix_vars)
+# The frames' line, and half its width in tiles at the size of this figure:
+# a frame is moved out by it, to sit just outside its tiles
+frame_line <- 1
+outset <- 0.085
+
+as.data.frame(r_all) |>
+  rownames_to_column("Variable1") |>
+  pivot_longer(-Variable1, names_to = "Variable2", values_to = "r") |>
+  mutate(Label = if_else(Variable1 == Variable2, "", sub("^(-?)0\\.", "\\1.", sprintf("%.2f", r))),
+         Text = if_else(abs(r) > 0.6, "white", "grey20"),
+         Variable1 = factor(Variable1, levels = rev(matrix_vars)),
+         Variable2 = factor(Variable2, levels = matrix_vars)) |>
+  ggplot(aes(Variable2, Variable1)) +
+  geom_tile(aes(fill = r), colour = "white", linewidth = 0.2) +
+  geom_text(aes(label = Label, colour = I(Text)), size = 1.55, na.rm = TRUE) +
+  # The frames, drawn outside their tiles so that they do not run over the
+  # numbers inside (the first variable is at the top of the y axis). The
+  # frames inside a cluster are drawn over its own, which shows where theirs
+  # do not run.
+  geom_rect(data = bind_rows(cluster_frames, inner_frames),
+            aes(xmin = Start - 0.5 - outset, xmax = End + 0.5 + outset, ymin = n_vars - End + 0.5 - outset,
+                ymax = n_vars - Start + 1.5 + outset, colour = Dimension),
+            inherit.aes = FALSE, fill = NA, linewidth = frame_line, linejoin = "mitre", key_glyph = "rect") +
+  scale_x_discrete(labels = matrix_labels) +
+  scale_y_discrete(labels = matrix_labels) +
+  scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-1, 1), name = "r") +
+  scale_colour_manual(values = frame_colours, limits = names(frame_colours), name = "Cluster's dimension") +
+  guides(fill = guide_colourbar(order = 1), colour = guide_legend(order = 2)) +
+  labs(x = NULL, y = NULL,
+       title = "The model parameters, their dimensions and the empirical indices, across illusions",
+       subtitle = paste0("Pearson correlations, ", nrow(matrix_data), " participants",
+                         if (center_within_study) ", centred within study" else "", ", rank-normalised; ",
+                         length(score_vars),
+                         " dimension scores (bold), ", length(param_vars), " model parameters (",
+                         nrow(param_effects), " × ", length(present), " illusions) and ", nrow(index_vars),
+                         " empirical indices (italics, orange; ", nrow(index_definitions), " × ", length(present),
+                         "); framed: the ",
+                         nrow(cluster_frames), " clusters of at least ", cluster_min, " variables that all correlate above |",
+                         sub("^0", "", sprintf("%.2f", 1 - cluster_cut)), "|")) +
+  coord_equal(expand = FALSE, clip = "off") +
+  theme_minimal(base_size = 9) +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 7, colour = label_colours(matrix_vars)),
+        axis.text.y = element_text(size = 7, colour = label_colours(rev(matrix_vars))), panel.grid = element_blank(),
+        plot.title = element_text(face = "bold"))
+```
+
+### Sensitivity to the Correlation
+
+The same analysis under the two usual alternatives, on the variables centred
+within study but not rank-normalised: **Spearman's ρ** (used here until
+2026-12-17), and **Pearson's r on the raw values**. Each choice gets its own
+redundant parameters (the same rule, on its own correlations) and its own
+hierarchical EGA, with the same settings but without the resamples, and its dimensions are named after those above whose scores they
+match the most.
+
+```{r}
+# Spearman's rho, and Pearson's r on the raw values: the redundant
+# parameters, the hierarchical EGA (bootEGA's $EGA is the same fit) and the scores of each,
+# on the variables centred within study only
+alt_choices <- c(Spearman = "spearman", Pearson = "pearson")
+measured_vars <- c(param_vars, index_vars$Variable)
+r_measured <- r_all[measured_vars, measured_vars]
+# Whether two partitions of the same variables are the same
+same_partition <- \(a, b) { t <- table(a, b); all(rowSums(t > 0) == 1) && all(colSums(t > 0) == 1) }
+alternatives <- map(alt_choices, \(corr) {
+  removed <- names(redundant_reduce(cor(pooled_wide_raw[param_vars], method = corr), priority_groups))
+  set.seed(2026)
+  h <- suppressWarnings(suppressMessages(EGAnet::hierEGA(
+    as.data.frame(pooled_wide_raw[setdiff(param_vars, removed)]), corr = corr, model = "glasso",
+    lower.algorithm = "louvain", higher.algorithm = "louvain", consensus.method = louvain_consensus,
+    scores = "network", plot.EGA = FALSE, verbose = FALSE)))
+  lower <- h$parameters$lower_scores
+  colnames(lower) <- as_id(colnames(lower))
+  higher <- suppressMessages(EGAnet::net.scores(lower, A = h$higher_order))$scores$std.scores
+  colnames(higher) <- as_id(colnames(higher))
+  wc <- setNames(as_id(h$higher_order$wc), as_id(names(h$higher_order$wc)))
+  # Each of its dimensions as the dimension above whose score it correlates
+  # with the most
+  lower_as <- setNames(lower_dims$Label[apply(abs(cor(lower, dim_scores[lower_dims$Label])), 1, which.max)],
+                       colnames(lower))
+  higher_as <- setNames(higher_labels$H_Label[apply(abs(cor(higher, dim_scores[higher_labels$H_Label])), 1,
+                                                    which.max)], colnames(higher))
+  # For each score above, the alternative's that correlates with it the most,
+  # turned to agree with it
+  pick <- function(m, name) {
+    r <- cor(m, dim_scores[[name]])[, 1]
+    m[, which.max(abs(r))] * sign(r[which.max(abs(r))])
+  }
+  scores <- as_tibble(c(map(set_names(higher_labels$H_Label), \(n) pick(higher, n)),
+                        map(set_names(lower_dims$Label), \(n) pick(lower, n))))[score_vars]
+  common <- intersect(names(lower_wc), names(h$lower_order$wc))
+  differences <- abs(cor(pooled_wide_raw[measured_vars], method = corr, use = "pairwise.complete.obs") -
+                       r_measured)[lower.tri(r_measured)]
+  list(removed = removed, hier = h, scores = bind_cols(Participant = pooled_wide$Participant, scores),
+       higher_of = map_chr(lower_dims$Label, \(l) {
+         k <- names(lower_as)[lower_as == l]
+         if (length(k) == 0) "—" else paste(unique(higher_as[wc[k]]), collapse = " / ")
+       }),
+       same_lower = same_partition(lower_wc[common], as.character(h$lower_order$wc[common])),
+       score_r = map_dbl(score_vars, \(n) abs(cor(scores[[n]], dim_scores[[n]]))),
+       max_difference = max(differences), share_difference = mean(differences > 0.05))
+})
+
+# What each choice changes
+none_if_empty <- \(x) if (length(x) == 0) "—" else paste(x, collapse = "; ")
+imap_dfr(alternatives, \(a, choice) {
+  tibble(Choice = choice, Max_difference = a$max_difference, Share_difference = a$share_difference,
+         Removed_also = none_if_empty(setdiff(a$removed, removed_vars)),
+         Kept_also = none_if_empty(setdiff(removed_vars, a$removed)),
+         Lower = a$hier$lower_order$n.dim, Same_lower = if_else(a$same_lower, "yes", "no"),
+         Higher = a$hier$higher_order$n.dim, Score_r = min(a$score_r))
+}) |>
+  mutate(Choice = c(Spearman = "Spearman's ρ", Pearson = "Pearson's r, raw values")[Choice]) |>
+  gt() |>
+  tab_header(title = "The structure analysis under another correlation",
+             subtitle = "Against the analysis above (Pearson's r on the rank-normalised variables)") |>
+  tab_spanner("Correlations of the variables", c(Max_difference, Share_difference)) |>
+  tab_spanner("Redundant parameters: also", c(Removed_also, Kept_also)) |>
+  tab_spanner("Dimensions", c(Lower, Same_lower, Higher, Score_r)) |>
+  cols_label(Choice = "", Max_difference = "Largest |Δr|", Share_difference = "|Δr| > .05",
+             Removed_also = "removed", Kept_also = "kept", Lower = "Lower order", Same_lower = "Same parameters",
+             Higher = "Higher order", Score_r = "Lowest |r| of the scores") |>
+  fmt_number(c(Max_difference, Score_r), decimals = 2) |>
+  fmt_percent(Share_difference, decimals = 1) |>
+  tab_source_note(paste0("Correlations of the variables: of the ", length(measured_vars), " model parameters and ",
+                         "empirical indices, between each pair. Same parameters: whether the lower-order dimensions ",
+                         "gather the same parameters (those both keep). Lowest |r| of the scores: the weakest ",
+                         "correlation of a dimension score with its counterpart above.")) |>
+  gt_style()
+
+# The higher-order dimension of each lower-order dimension, under each choice
+higher_by_choice <- tibble(Dimension = lower_dims$Label, Used = lower_dims$H_Label,
+                           Spearman = alternatives$Spearman$higher_of, Pearson = alternatives$Pearson$higher_of)
+reduce(c("Spearman", "Pearson"), .init = gt(higher_by_choice), \(tab, col) {
+  tab_style(tab, cell_text(weight = "bold"),
+            cells_body(columns = all_of(col), rows = which(higher_by_choice[[col]] != higher_by_choice$Used)))
+}) |>
+  tab_header(title = "The higher-order dimension of each lower-order dimension, by correlation",
+             subtitle = "Bold: another higher-order dimension than in the analysis above") |>
+  tab_spanner("Higher-order dimension", c(Used, Spearman, Pearson)) |>
+  cols_label(Dimension = "Lower-order dimension", Used = "Rank-normalised (used)", Spearman = "Spearman's ρ",
+             Pearson = "Pearson's r, raw values") |>
+  gt_style()
+```
+
+The higher order can also depend on the consensus over Louvain's runs, which
+need not be all alike: Louvain is a greedy search, and can end in a partition
+of lower modularity than another. The partitions of the higher order's
+network here, over 1,000 runs, with how often each comes up and its
+modularity: the most common is the one used (`louvain_consensus`), and the
+one of highest modularity is what `consensus.method = "highest_modularity"`
+would give. A modularity near 0 means that the dimensions are hardly more
+linked within than between.
+
+```{r}
+# Louvain's partitions of the higher order's network (the absolute partial
+# correlations of the lower-order scores, as EGAnet weighs them), over 1,000
+# runs: how often each, and its modularity
+higher_graph <- igraph::graph_from_adjacency_matrix(link_net, mode = "undirected", weighted = TRUE, diag = FALSE)
+# A partition, numbered by the lower-order dimensions' order, and described
+# by the names of the lower-order dimensions of each of its groups
+canonical <- \(m) { m <- m[lower_dims$Lower]; match(m, unique(m)) }
+describe_partition <- \(m) {
+  paste(map_chr(split(sub("^L[0-9]+ ", "", lower_dims$Label), m), paste, collapse = " + "), collapse = "  |  ")
+}
+set.seed(2026)
+louvain_runs <- map(1:1000, \(i) {
+  m <- igraph::membership(igraph::cluster_louvain(higher_graph))
+  canonical(setNames(as.integer(m), igraph::V(higher_graph)$name))
+})
+used_partition <- canonical(setNames(as.integer(factor(lower_dims$Higher)), lower_dims$Lower))
+tibble(Key = map_chr(louvain_runs, paste, collapse = "")) |>
+  count(Key, name = "Runs") |>
+  mutate(Membership = map(Key, \(k) as.integer(strsplit(k, "")[[1]])),
+         Partition = map_chr(Membership, describe_partition),
+         # (the membership in the order of the graph's vertices)
+         Modularity = map_dbl(Membership, \(m) {
+           igraph::modularity(higher_graph, m[match(igraph::V(higher_graph)$name, lower_dims$Lower)],
+                              weights = igraph::E(higher_graph)$weight)
+         }),
+         Used = map_lgl(Membership, \(m) identical(m, used_partition))) |>
+  arrange(desc(Runs)) |>
+  mutate(Note = case_when(Used & Modularity == max(Modularity) ~ "used; highest modularity",
+                          Used ~ "used (most common)",
+                          Modularity == max(Modularity) ~ "highest modularity",
+                          .default = "")) |>
+  select(Partition, Runs, Modularity, Note) |>
+  gt() |>
+  tab_header(title = "The partitions of the higher order",
+             subtitle = "Louvain over 1,000 runs on the network of the lower-order scores") |>
+  fmt(Runs, fns = \(x) paste0(x / 10, "%")) |>
+  fmt_number(Modularity, decimals = 4) |>
+  cols_label(Partition = "Higher-order dimensions (their lower-order ones)", Note = "") |>
+  cols_align("left", Partition) |>
+  gt_style()
+```
+
+::: {.callout-note}
+**As of 2026-12-17** (with the redundant parameters removed by their
+correlation), the choice of correlation changes little but the higher-order
+place of two lower-order dimensions, the same two as before that change.
+
+- **The variables.** Spearman's ρ is within .06 of the correlations used
+  here, while Pearson's r on the raw values differs by up to .21, almost only
+  where a heavy-tailed index is involved: the IES on incongruent trials
+  (excess kurtosis 54 to 148), whose correlations shrink, and the VH drift's
+  PSE (44). The same parameters are redundant under all three, but for one
+  that Spearman's ρ keeps (the Ebbinghaus drift's difficulty × strength).
+- **The lower order** gathers the same parameters under all three, in seven
+  dimensions. Their scores correlate .96 or more with those above, but for
+  Attentional Lapses (.86), whose score is made from the outlier proportions'
+  heavy tails under the two others. Over the 500 resamples, there are seven
+  dimensions in 90% of them, and every parameter stays in its own (item
+  stability 1.00) but the two effects of the strength on the starting point
+  that are counted with the lapses (.54 and .77).
+- **The higher order** has two dimensions under all three, and five of the
+  seven lower-order dimensions keep theirs, with an item stability of 1.00.
+  **Attentional Lapses** is in Careful Responding under Spearman's ρ, and in
+  Encoding Precision otherwise. **Illusion Sensitivity (Ebb)** is in Careful
+  Responding under Pearson's r on the raw values, and in Encoding Precision
+  otherwise. The lapses load on both (−.20 and −.32), and the Ebbinghaus
+  sensitivity on neither (|loading| ≤ .04). Their item stability at the
+  higher order is .89 and .74 here (the table of item stability above),
+  against .54 to .87 and .70 under Spearman's ρ, and .44 to .96 and .62
+  under Pearson's r (computed once, outside this script, for the
+  alternatives). The scores of Careful Responding and Encoding Precision
+  correlate .91 to .99 with those above.
+- **Louvain** ends in the same partition of the higher order in every run,
+  here (the table of partitions above) and under each alternative (computed
+  once, outside this script). Until this change it ended in two, the one used
+  in two runs of three. But the modularity is low, .15 here (.11 under
+  Spearman's ρ, .15 under Pearson's r): the two higher-order dimensions are
+  hardly more linked within than between. EGAnet's fit says the same: the
+  higher order fits no better than the seven lower-order dimensions alone
+  (TEFI −27.74 against −27.70).
+- **Other methods and the studies one by one** (computed once, outside this
+  script, on the variables kept here). For the lower order, a walktrap
+  partition of the same network and an exploratory factor analysis (oblimin,
+  the eight factors of a parallel analysis, each parameter in the factor it
+  loads most on) agree with the seven dimensions for the most part (adjusted
+  Rand index .88 and .80), and the hierarchical EGA of each of the four
+  studies of more than 200 participants finds them again (.73 to 1.00). For
+  the higher order, the partition of highest modularity of the seven scores
+  puts the lapses in Careful Responding in two of these studies, and the
+  Ebbinghaus sensitivity there in two others, and a factor analysis of the
+  scores gives the Ebbinghaus sensitivity a communality of .01, with the
+  lapses loading on both factors. What holds everywhere is that the
+  Müller-Lyer sensitivity goes with (low) caution, and the non-decision time
+  with (low) drift variability.
+
+The per-illusion EGA (below) was not redone under the alternatives. The
+personality correlates of each choice are compared in `5_correlates.qmd`.
+:::
+
+The variables of this matrix, per participant and as they enter it, are saved
+for `5_correlates.qmd`, which relates them to the participants' personality
+traits. So are the raw variables (centred within study, not
+rank-normalised) and the dimension scores of the two alternatives, for its
+own sensitivity analysis. And so are the error rates on congruent and on
+incongruent trials, over the trials of the linear subrange and over all of a
+participant's trials, for its comparison with the two published studies of
+the Illusion Game (Makowski et al., 2023, whose models used every trial,
+and Makowski et al., 2026).
+
+```{r}
+# The error rates on congruent and on incongruent trials (no illusion: in
+# neither), of the participants of the matrix, over the trials of the linear
+# subrange and over all their trials
+published_error_rates <- bind_rows(Linear = trials, All = trials_all, .id = "Trials") |>
+  filter(Illusion_Type %in% present, Participant %in% matrix_data$Participant) |>
+  summarise(Congruent = mean(Error[Illusion_Strength < 0]), Incongruent = mean(Error[Illusion_Strength > 0]),
+            .by = c(Trials, Illusion_Type, Participant))
+
+# One row per participant: every variable of the matrix (centred within study,
+# as above) and the participant's study, with the kind of each variable and
+# the order of the matrix. Also the dimensions: each lower-order one, in order,
+# with its higher-order one and their colours in the graph above.
+saveRDS(list(data = left_join(matrix_data, studies_of, by = "Participant"),
+             scores = score_vars, higher = unique(lower_dims$H_Label), parameters = param_vars,
+             indices = index_vars, index_labels = index_definitions$Label, order = matrix_vars,
+             dimensions = transmute(lower_dims, Lower = Label, Higher = H_Label,
+                                    Lower_Colour = unname(lower_colours[Label]),
+                                    Higher_Colour = unname(higher_colours[H])),
+             center_within_study = center_within_study, rank_normalised = TRUE,
+             error_rates = published_error_rates, illusion_codes = illusion_codes,
+             data_raw = pooled_wide_raw[c("Participant", measured_vars)],
+             alternatives = map(alternatives, "scores")),
+        if (dir.exists("server")) "4_reliability_variables.rds" else "analysis/4_reliability_variables.rds")
+```
+
+
+### Is the Structure the Same on Every Illusion?
+
+Each illusion's block of the matrix above holds its own parameters and its
+own indices. For each pair of illusions: the correlation, over every pair of
+variables, of their correlation on one illusion with their correlation on the
+other (1 when the two blocks are the same up to a linear rescaling), and the
+mean absolute difference between the two.
+
+```{r}
+# One illusion's block of the matrix: its parameters and its indices, in the
+# same order on every illusion
+block_vars <- \(ill) paste(illusion_codes[[ill]], c(param_effects$Effect, index_definitions$Label))
+low <- lower.tri(diag(nrow(param_effects) + nrow(index_definitions)))
+if (length(present) < 2) {
+  message("One illusion only: nothing to compare.")
+} else {
+  combn(present, 2, simplify = FALSE) |>
+    map_dfr(\(p) {
+      a <- r_all[block_vars(p[1]), block_vars(p[1])][low]
+      b <- r_all[block_vars(p[2]), block_vars(p[2])][low]
+      tibble(Illusions = paste(illusions[p], collapse = " – "),
+             Similarity = cor(a, b, use = "complete.obs"),
+             Difference = mean(abs(a - b), na.rm = TRUE))
+    }) |>
+    gt() |>
+    tab_header(title = "The structure across illusions",
+               subtitle = paste0("Over the ", sum(low), " pairs of variables of each illusion's block (",
+                                 nrow(param_effects), " parameters and ", nrow(index_definitions), " indices), ",
+                                 nrow(matrix_data), " participants")) |>
+    cols_label(Illusions = "", Similarity = "Correlation of the correlations",
+               Difference = "Mean absolute difference") |>
+    fmt_number(c(Similarity, Difference), decimals = 2) |>
+    gt_style()
+}
+```
+
+### Is Each Variable Shared across Illusions?
+
+The same matrix, read another way: the correlation of each parameter, and of
+each index, with itself between two illusions. A variable that measures
+something of the participant, whatever the illusion, correlates highly with
+itself from one illusion to another; one that measures something of the
+participant on that illusion only does not.
+
+A low correlation can also come from an unreliable estimate, so each
+parameter has its D-vour beside it, the lowest of the three illusions. D-vour
+is not a reliability coefficient in the classical sense (the estimates are
+shrunken, and the correlations of some poorly estimated parameters exceed
+what it would allow), so it is shown for comparison, not used to correct the
+correlations. The empirical indices have no D-vour.
+
+```{r}
+# Each variable's correlation with itself between two illusions, from the
+# matrix above (Pearson, pairwise, centred within study, rank-normalised)
+if (length(present) < 2) {
+  message("One illusion only: nothing to compare.")
+} else {
+  r_colour <- \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-1, 1))(pmin(pmax(x, -1), 1))
+  across_illusions <- bind_rows(`Model parameters` = tibble(Variable = param_effects$Effect),
+                                `Empirical indices` = tibble(Variable = index_definitions$Label), .id = "Kind")
+  illusion_pairs <- combn(present, 2, simplify = FALSE)
+  pair_columns <- map_chr(illusion_pairs, \(p) paste(illusion_codes[p], collapse = "–"))
+  for (i in seq_along(illusion_pairs)) {
+    p <- illusion_codes[illusion_pairs[[i]]]
+    across_illusions[[pair_columns[i]]] <- r_all[cbind(paste(p[1], across_illusions$Variable),
+                                                       paste(p[2], across_illusions$Variable))]
+  }
+  across_illusions |>
+    mutate(Mean = rowMeans(across_illusions[pair_columns])) |>
+    left_join(dvour |>
+                filter(Illusion_Type %in% present) |>
+                summarise(D_vour = min(D_vour), .by = c(Model_Parameter, Effect)) |>
+                transmute(Variable = paste0(Model_Parameter, ": ", Effect), D_vour),
+              by = "Variable") |>
+    arrange(desc(Kind), desc(Mean)) |>
+    gt(groupname_col = "Kind") |>
+    tab_header(title = "The same variable across illusions",
+               subtitle = paste0("Correlation of each variable with itself between two illusions, ",
+                                 nrow(matrix_data), " participants",
+                                 if (center_within_study) ", centred within study" else "")) |>
+    tab_spanner("Between illusions", all_of(c(pair_columns, "Mean"))) |>
+    cols_label(Variable = "", D_vour = "D-vour (lowest)") |>
+    fmt_number(c(all_of(pair_columns), Mean, D_vour), decimals = 2) |>
+    data_color(c(all_of(pair_columns), Mean), fn = r_colour) |>
+    data_color(D_vour, fn = dvour_colour) |>
+    sub_missing() |>
+    tab_source_note(paste0("From the most to the least shared. D-vour: the lowest of the illusions, for the model ",
+                           "parameters; it tells an unshared variable from a poorly estimated one.")) |>
+    gt_style()
+}
+```
+
+::: {.callout-note}
+**As of 2026-12-17**: what the illusions share is how the participant decides,
+not how much the illusion moves them. The boundary, the non-decision time,
+the drift's baseline and the outliers correlate with themselves from .4 to
+.85 between illusions, as do the response times. The illusion's effects on
+the drift, the drift's PSE and their behavioural counterparts (the illusion's
+effect on errors, the PSE) correlate at .25 at most, and hardly at all
+between Vertical-Horizontal and Ebbinghaus, although the main
+ones (the strength when incongruent, the PSE) are among the most reliable
+estimates. The illusion's effect on response times is
+shared, but goes with the boundary more than with these.
+:::
+
+## EGA per Illusion
+
+Each illusion on its own, for comparison with the hierarchical EGA above: an
+EGA of the illusion's model parameters (the same effects) and of its
+empirical indices, over the participants of its model, every variable
+centred within study and rank-normalised over these participants. Unlike the
+hierarchical EGA, it includes the empirical indices, so it shows which of
+them go with which parameters.
+
+Each illusion first has its redundant variables removed, by the rule above
+(`redundant_cutoff`), on its own participants and over its indices too: the
+parameters in the same order, then the indices, each removed when it copies
+a variable already kept. The EGA is a GLASSO
+network of the Pearson correlations, with walktrap communities, and
+`EGAnet::bootEGA()` re-estimates it on `boot_iter` resamples of the
+illusion's participants for its stability.
+
+```{r}
+# Each illusion's model parameters (posterior medians) and empirical indices,
+# over the participants of its model, centred within study on that illusion,
+# then rank-normalised over them
+illusion_vars <- c(param_effects$Effect, index_definitions$Label)
+illusion_long <- imap_dfr(grouplevel[present], \(g, ill) mutate(as.data.frame(g$effects), Illusion_Type = ill)) |>
+  transmute(Participant = Level, Illusion_Type, Variable = paste0(parameter_labels[Component], ": ", Parameter),
+            Value = Median) |>
+  filter(Variable %in% param_effects$Effect)
+illusion_long <- empirical |>
+  filter(Illusion_Type %in% present) |>
+  semi_join(distinct(illusion_long, Participant, Illusion_Type), by = c("Participant", "Illusion_Type")) |>
+  pivot_longer(all_of(index_definitions$Index), names_to = "Index", values_to = "Value") |>
+  transmute(Participant, Illusion_Type, Variable = index_definitions$Label[match(Index, index_definitions$Index)],
+            Value) |>
+  bind_rows(illusion_long) |>
+  left_join(studies_of, by = "Participant") |>
+  mutate(Value = if (center_within_study) Value - mean(Value, na.rm = TRUE) else Value,
+         .by = c(Illusion_Type, Variable, Study)) |>
+  mutate(Value = rank_normal(Value), .by = c(Illusion_Type, Variable))
+illusion_wide <- map(set_names(present), \(ill) {
+  illusion_long |>
     filter(Illusion_Type == ill) |>
     select(Participant, Variable, Value) |>
     pivot_wider(names_from = Variable, values_from = Value) |>
-    select(Participant, all_of(variables))
+    select(Participant, all_of(illusion_vars))
 })
 
-# One matrix per illusion: Spearman correlations, pairwise, over the
-# participants of its model
-cors <- map(structure_wide, \(w) cor(w[variables], method = "spearman", use = "pairwise.complete.obs"))
-n_participants <- map_int(structure_wide, nrow)
-
-# One order for every illusion: hierarchical clustering of the absolute
-# correlations averaged over the illusions. The distance between two variables
-# is 1 - mean |r|, so that strongly related ones sit together whatever the
-# sign of the relation (cor_sort()'s default, (1 - r) / 2, would put r = -.9
-# as far apart as possible). Each signed matrix is then shown in that order.
-mean_abs <- apply(simplify2array(map(cors, abs)), c(1, 2), mean, na.rm = TRUE)
-order_vars <- rownames(correlation::cor_sort(1 - mean_abs, distance = "raw"))
+# Each illusion's redundant variables (its parameters in the order of
+# priority, then its indices), then its EGA and the EGA's stability
+illusion_priority <- c(param_effects$Effect[order(priority_of(param_effects$Effect))], index_definitions$Label)
+illusion_removed <- map(illusion_wide, \(w) {
+  names(redundant_reduce(cor(w[illusion_vars], use = "pairwise.complete.obs"), list(illusion_priority)))
+})
+illusion_boot <- map2(illusion_wide, illusion_removed, \(w, r) {
+  EGAnet::bootEGA(as.data.frame(w[setdiff(illusion_vars, r)]), corr = "pearson", model = "glasso",
+                  algorithm = "walktrap", iter = boot_iter, type = "resampling", seed = 2026,
+                  plot.itemStability = FALSE, verbose = FALSE)
+})
+illusion_ega <- map(illusion_boot, "EGA")
+illusion_stability <- map(illusion_boot, \(b) {
+  EGAnet::itemStability(b, IS.plot = FALSE)$item.stability$empirical.dimensions
+})
 ```
 
 ```{r}
-dvour |>
-  semi_join(reliable_effects, by = c("Component", "Parameter")) |>
-  dvour_wide() |>
-  dvour_gt("The model effects in the matrices",
-           paste0("D-vour above ", reliable_threshold, " on every illusion, with the ",
-                  nrow(index_definitions), " empirical indices"))
+# The number of dimensions of each illusion, and its stability
+imap_dfr(illusion_boot, \(b, ill) {
+  f <- b$frequency
+  tibble(Illusion = illusions[[ill]], Participants = nrow(illusion_wide[[ill]]),
+         Removed = if (length(illusion_removed[[ill]])) paste(illusion_removed[[ill]], collapse = "; ") else "—",
+         Dimensions = b$EGA$n.dim, Boot_median = b$summary.table$median.dim,
+         Boot_range = paste0(b$summary.table$Lower.Quantile, "–", b$summary.table$Upper.Quantile),
+         Boot_same = sum(f$Frequency[f[[1]] == b$EGA$n.dim]))
+}) |>
+  gt() |>
+  tab_header(title = "The dimensions of each illusion",
+             subtitle = paste0("EGA of its ", nrow(param_effects), " parameters and ", nrow(index_definitions),
+                               " indices, and over ", boot_iter, " resamples of the participants")) |>
+  tab_spanner("Resamples", c(Boot_median, Boot_range, Boot_same)) |>
+  cols_label(Removed = "Removed as redundant", Boot_median = "Median", Boot_range = "95% range",
+             Boot_same = "Same number") |>
+  fmt_percent(Boot_same, decimals = 0) |>
+  fmt_integer(Participants) |>
+  gt_style()
+
+# Each variable: the dimension it falls in on each illusion, and its item
+# stability there
+imap_dfr(illusion_ega, \(e, ill) {
+  tibble(Variable = illusion_vars, Illusion = illusions[[ill]],
+         Dimension = if_else(illusion_vars %in% names(e$wc), paste0("D", e$wc[illusion_vars]), "removed"),
+         Stability = unname(illusion_stability[[ill]][illusion_vars]))
+}) |>
+  pivot_wider(names_from = Illusion, values_from = c(Dimension, Stability),
+              names_glue = "{Illusion}__{.value}", names_vary = "slowest") |>
+  gt() |>
+  tab_header(title = "The variables in the dimensions of each illusion",
+             subtitle = "The dimension each falls in, and its item stability over the resamples") |>
+  tab_spanner_delim("__") |>
+  fmt_number(ends_with("__Stability"), decimals = 2) |>
+  data_color(ends_with("__Stability"), fn = dvour_colour) |>
+  sub_missing() |>
+  tab_source_note("The dimensions are numbered on each illusion separately: D1 on one is not D1 on another.") |>
+  gt_style()
 ```
 
-```{r}
-# One illusion's matrix, in the common order (order_vars)
-plot_structure <- function(ill) {
-  r <- cors[[ill]][order_vars, order_vars]
-  as.data.frame(r) |>
-    rownames_to_column("Variable1") |>
-    pivot_longer(-Variable1, names_to = "Variable2", values_to = "r") |>
-    mutate(Label = if_else(Variable1 == Variable2, "", sub("^(-?)0\\.", "\\1.", sprintf("%.2f", r))),
-           Variable1 = factor(Variable1, levels = rev(order_vars)),
-           Variable2 = factor(Variable2, levels = order_vars)) |>
-    ggplot(aes(Variable2, Variable1, fill = r)) +
-    geom_tile(colour = "white", linewidth = 0.4) +
-    geom_text(aes(label = Label, colour = abs(r) > 0.6), size = 2.4, show.legend = FALSE, na.rm = TRUE) +
-    scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-1, 1), name = "rho") +
-    scale_colour_manual(values = c("FALSE" = "grey20", "TRUE" = "white")) +
-    labs(x = NULL, y = NULL,
-         title = paste0(illusions[[ill]], ": structure of the model effects and the empirical indices"),
-         subtitle = paste0("Spearman correlations, ", n_participants[[ill]], " participants",
-                           if (center_within_study) ", centred within study" else "",
-                           "; ", sum(sources$Source == "Model"), " model effects (D-vour > ",
-                           reliable_threshold, " on every illusion) and ", sum(sources$Source == "Empirical"),
-                           " empirical indices")) +
-    coord_equal() +
-    theme_minimal(base_size = 9) +
-    theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank(),
-          plot.title = element_text(face = "bold"))
-}
-
-```
-
-One tab per illusion, every matrix in the same order:
+The networks, one tab per illusion:
 
 ::: {.panel-tabset}
 
 ```{r}
 #| results: asis
 #| fig-width: 9
-#| fig-height: 8.5
+#| fig-height: 7
 
 for (ill in present) {
   cat("\n\n### ", illusions[[ill]], "\n\n", sep = "")
-  print(plot_structure(ill))
+  print(plot(illusion_ega[[ill]]))
   cat("\n\n")
 }
 ```
 
 :::
-
-### Is the Structure the Same on Every Illusion?
-
-For each pair of illusions: the correlation, over every pair of variables, of
-their correlation on one illusion with their correlation on the other (1 when
-the two matrices are the same up to a linear rescaling), and the mean
-absolute difference between the two. Also the number of participants the two
-models share, over whom dimension scores could be correlated (next section).
-
-```{r}
-if (length(present) < 2) {
-  message("One illusion only: nothing to compare yet.")
-} else {
-  low <- lower.tri(cors[[1]])
-  ids <- map(grouplevel[present], \(g) unique(as.data.frame(g$effects)$Level))
-  combn(present, 2, simplify = FALSE) |>
-    map_dfr(\(p) {
-      a <- cors[[p[1]]][low]
-      b <- cors[[p[2]]][low]
-      tibble(Illusions = paste(illusions[p], collapse = " – "),
-             Similarity = cor(a, b, use = "complete.obs"),
-             Difference = mean(abs(a - b), na.rm = TRUE),
-             Shared = length(intersect(ids[[p[1]]], ids[[p[2]]])))
-    }) |>
-    gt() |>
-    tab_header(title = "The structure across illusions",
-               subtitle = paste0("Over the ", sum(low), " pairs of variables of the matrices")) |>
-    cols_label(Illusions = "", Similarity = "Correlation of the correlations",
-               Difference = "Mean absolute difference", Shared = "Participants in both models") |>
-    fmt_number(c(Similarity, Difference), decimals = 2) |>
-    fmt_integer(Shared) |>
-    gt_style()
-}
-```
-
-## Dimensions
-
-The matrices above show blocks of variables that go together. This section
-makes them dimensions and asks whether they are the same on every illusion,
-in two steps:
-- **Exploratory Graph Analysis** (EGA) finds the dimensions of each illusion,
-  and how stable they are.
-- **A confirmatory factor analysis** (CFA) of the structure common to the
-  illusions tests whether it holds on each illusion and across illusions,
-  and gives each participant a score on each dimension, illusion by illusion.
-
-On the 50-participant test (Vertical-Horizontal, for now) this sets up the
-pipeline only: EGA and its bootstraps are unstable at that size. Ebbinghaus
-and Müller-Lyer are their full fits. The cross-illusion analyses need the
-same participants in every model, which only the full fits will have.
-
-```{r}
-# Unique Variable Analysis: the weighted topological overlap above which two
-# variables are redundant (EGAnet's default)
-uva_cutoff <- 0.25
-# Resamples of the participants for the stability of EGA
-boot_iter <- 500
-# The cross-illusion analyses need at least this many participants in every
-# model
-min_shared <- 200
-illusion_codes <- c(MullerLyer = "ML", VerticalHorizontal = "VH", Ebbinghaus = "Ebb")
-```
-
-### Redundant Variables
-
-Several variables are near-duplicates: the drift's baseline and difficulty,
-or the median RT of incongruent trials and the illusion effect on RT, which
-is computed from it. A pair that shares most of its connections in the
-network forms a dimension of its own, and inflates the one it belongs to.
-Unique Variable Analysis (`EGAnet::UVA()`) flags the pairs whose weighted
-topological overlap (wTO) exceeds `uva_cutoff`. Of each redundant set, it
-keeps the variable least redundant with the rest (the lowest maximum wTO with
-the other variables). It is run on each illusion, and a variable it removes
-on any illusion is removed on every illusion, so that every illusion keeps
-the same variables.
-
-```{r}
-uva <- map(structure_wide, \(w) {
-  EGAnet::UVA(as.data.frame(w[variables]), corr = "spearman", cut.off = uva_cutoff,
-              reduce = TRUE, reduce.method = "remove")
-})
-uva_removed <- unique(unlist(map(uva, \(u) u$keep_remove$remove)))
-conflicts <- intersect(uva_removed, unique(unlist(map(uva, \(u) u$keep_remove$keep))))
-if (length(conflicts) > 0) {
-  message("Kept on one illusion but removed on another (removed on every illusion): ",
-          paste(conflicts, collapse = ", "))
-}
-
-# The variables of the dimensions, in the order of the matrices
-dim_vars <- setdiff(order_vars, uva_removed)
-
-wto_colour <- \(x) scales::col_numeric(c("white", "#FFE0B2", "#E65100"), domain = c(0, 0.5))(pmin(pmax(x, 0), 0.5))
-
-# Every pair above the threshold on at least one illusion, with its wTO on
-# each illusion and the variable removed
-imap_dfr(uva, \(u, ill) mutate(u$wto$pairwise, Illusion_Type = ill)) |>
-  mutate(A = pmin(node_i, node_j), B = pmax(node_i, node_j)) |>
-  select(Illusion_Type, A, B, wto) |>
-  filter(any(wto > uva_cutoff), .by = c(A, B)) |>
-  pivot_wider(names_from = Illusion_Type, values_from = wto) |>
-  mutate(Removed = case_when(A %in% uva_removed & B %in% uva_removed ~ "both",
-                             A %in% uva_removed ~ A,
-                             B %in% uva_removed ~ B,
-                             .default = "neither"),
-         Highest = do.call(pmax, c(across(all_of(present)), na.rm = TRUE))) |>
-  arrange(desc(Highest)) |>
-  select(-Highest) |>
-  gt() |>
-  tab_header(title = "Redundant variables",
-             subtitle = paste0("Pairs with a wTO above ", uva_cutoff, " on at least one illusion")) |>
-  tab_spanner("wTO", columns = all_of(present)) |>
-  cols_label(.list = c(list(A = "Variable", B = "Redundant with"), as.list(illusions[present]))) |>
-  fmt_number(all_of(present), decimals = 2) |>
-  data_color(all_of(present), fn = wto_colour) |>
-  tab_source_note(paste0("Removed: the variable left out on every illusion. ", length(dim_vars), " of ",
-                         length(variables), " variables remain.")) |>
-  gt_style()
-```
-
-### Exploratory Graph Analysis
-
-EGA (`EGAnet::EGA()`) estimates a network of the variables (a GLASSO
-network of their Spearman correlations) and takes its communities (walktrap)
-as the dimensions. Their number comes from the data, and every variable
-belongs to one.
-
-- **Stability.** `EGAnet::bootEGA()` re-estimates it on `boot_iter`
-  resamples of each illusion's participants. It gives how often each number
-  of dimensions comes up, and how often each variable falls in its own
-  dimension (item stability; above 0.75 is usually taken as stable).
-- **The common structure** is the EGA of the illusions pooled, each variable
-  standardised within its illusion. Each illusion's dimensions are matched
-  to it by their overlap, and each dimension is named after its variable with
-  the highest network loading in the pooled analysis.
-
-```{r}
-# Each illusion: EGA (a GLASSO network of the Spearman correlations, walktrap
-# communities), and its stability over resamples of the participants
-reduced <- map(structure_wide, \(w) as.data.frame(w[dim_vars]))
-boot <- map(reduced, \(d) {
-  EGAnet::bootEGA(d, corr = "spearman", model = "glasso", algorithm = "walktrap", iter = boot_iter,
-                  type = "resampling", seed = 2026, plot.itemStability = FALSE, verbose = FALSE)
-})
-ega <- map(boot, "EGA")
-
-# The common structure: EGA of the illusions pooled
-ega_all <- EGAnet::EGA(map_dfr(reduced, \(d) as.data.frame(scale(d))), corr = "spearman", model = "glasso",
-                       algorithm = "walktrap", plot.EGA = FALSE)
-common <- ega_all$wc
-# (net.loads() prints a notice of EGAnet's change of default even when
-# loading.method is given)
-loads_all <- suppressMessages(EGAnet::net.loads(ega_all, loading.method = "revised"))$std
-dims <- split(names(common), common)
-dim_labels <- imap_chr(dims, \(v, k) paste0("D", k, " (", v[which.max(abs(loads_all[v, k]))], ")"))
-
-# An illusion's communities relabelled with the common ones they overlap most
-# (greedily, the largest overlap first); one that matches none is "other"
-match_communities <- function(wc, ref) {
-  tab <- table(wc, ref[names(wc)])
-  lab <- setNames(rep(NA_character_, nrow(tab)), rownames(tab))
-  while (length(tab) > 0 && max(tab) > 0) {
-    ij <- which(tab == max(tab), arr.ind = TRUE)[1, ]
-    lab[rownames(tab)[ij[1]]] <- colnames(tab)[ij[2]]
-    tab[ij[1], ] <- 0
-    tab[, ij[2]] <- 0
-  }
-  out <- unname(lab[as.character(wc)])
-  out[is.na(out) & !is.na(wc)] <- "other"
-  setNames(out, names(wc))
-}
-matched <- map(ega, \(e) match_communities(e$wc, common))
-```
-
-```{r}
-# The number of dimensions on each illusion, its stability, and how far the
-# illusion's dimensions agree with the common ones
-imap_dfr(boot, \(b, ill) {
-  f <- b$frequency
-  tibble(Illusion = illusions[[ill]],
-         Dimensions = b$EGA$n.dim,
-         Boot_median = b$summary.table$median.dim,
-         Boot_range = paste0(b$summary.table$Lower.Quantile, "–", b$summary.table$Upper.Quantile),
-         Boot_same = sum(f$Frequency[f[[1]] == b$EGA$n.dim]),
-         Agreement = mean(matched[[ill]] == common[names(matched[[ill]])], na.rm = TRUE))
-}) |>
-  add_row(Illusion = "All (pooled)", Dimensions = ega_all$n.dim) |>
-  gt() |>
-  tab_header(title = "The dimensions of each illusion",
-             subtitle = paste0("EGA, and over ", boot_iter, " resamples of the participants")) |>
-  tab_spanner("Resamples", c(Boot_median, Boot_range, Boot_same)) |>
-  cols_label(Boot_median = "Median", Boot_range = "95% range", Boot_same = "Same number",
-             Agreement = "Variables in the common dimension") |>
-  fmt_percent(c(Boot_same, Agreement), decimals = 0) |>
-  sub_missing() |>
-  gt_style()
-
-# Each variable: its common dimension, and on each illusion the dimension it
-# falls in (matched to the common ones) and its item stability
-stability <- map(boot, \(b) EGAnet::itemStability(b, IS.plot = FALSE)$item.stability$empirical.dimensions)
-dim_name <- \(k) if_else(k %in% names(dims), paste0("D", k), k)
-imap_dfr(matched, \(m, ill) {
-  tibble(Variable = names(m), Illusion = illusions[[ill]], Dimension = dim_name(m),
-         Stability = unname(stability[[ill]][names(m)]))
-}) |>
-  pivot_wider(names_from = Illusion, values_from = c(Dimension, Stability),
-              names_glue = "{Illusion}__{.value}", names_vary = "slowest") |>
-  mutate(Common = dim_labels[as.character(common[Variable])], .after = Variable) |>
-  mutate(Variable = factor(Variable, levels = dim_vars)) |>
-  arrange(Common, Variable) |>
-  gt(groupname_col = "Common") |>
-  tab_header(title = "The variables in the dimensions",
-             subtitle = "Grouped by their common dimension; per illusion, their dimension and item stability") |>
-  tab_spanner_delim("__") |>
-  fmt_number(ends_with("__Stability"), decimals = 2) |>
-  data_color(ends_with("__Stability"), fn = dvour_colour) |>
-  tab_source_note("Dimension: as matched to the common ones (\"other\": an extra dimension of that illusion).") |>
-  gt_style()
-```
-
-The networks, with the dimensions coloured as matched to the common ones, so
-that the same colour is the same dimension in every tab:
-
-::: {.panel-tabset}
-
-```{r}
-#| results: asis
-#| fig-width: 8
-#| fig-height: 6
-
-# One colour per dimension number. EGAnet colours the communities by rank, so
-# each plot gets the colours of the numbers it has.
-dim_palette <- c("#F03D2D", "#90DDF0", "#C8D96F", "#9C27B0", "#FF9800", "#795548", "#607D8B", "#E91E63")
-networks <- c(list(All = ega_all), ega)
-for (n in names(networks)) {
-  e <- networks[[n]]
-  if (n != "All") {
-    m <- matched[[n]][names(e$wc)]
-    # The common dimensions keep their number; an extra one takes the next
-    e$wc[] <- if_else(m == "other", length(dims) + 1, suppressWarnings(as.numeric(m)))
-  }
-  cat("\n\n### ", if (n == "All") "All illusions (pooled)" else illusions[[n]], "\n\n", sep = "")
-  print(plot(e, color.palette = dim_palette[sort(unique(na.omit(as.numeric(e$wc))))]))
-  cat("\n\n")
-}
-```
-
-:::
-
-### Confirmatory Factor Analysis
-
-The common structure as a CFA (`lavaan::cfa()`): each variable loads on its
-dimension only, the dimensions are correlated, and the variables are
-standardised within the illusion. It is estimated by robust maximum
-likelihood (MLR), with full-information maximum likelihood for the missing
-values (a JND that could not be computed).
-
-- **On each illusion**: whether the common structure fits it. CFI and TLI
-  above .95, RMSEA below .06 and SRMR below .08 are the usual marks of a good
-  fit. "Admissible" is false when an estimate is out of bounds, such as a
-  negative residual variance.
-- **Across illusions**: one model of every illusion's variables, over the
-  participants in every model, with the residuals of each variable
-  correlated across illusions (the same participant). The configural model
-  (the same structure on every illusion) is compared with the metric model
-  (the same loadings too), by the scaled χ² difference and the change in CFI
-  (a drop of more than .01 is usually read as non-invariance). Scalar
-  invariance is not tested, since every variable is centred within study on
-  each illusion and so has a mean of 0 by construction.
-
-```{r}
-# lavaan needs syntactic names
-codes <- setNames(paste0("x", seq_along(dim_vars)), dim_vars)
-
-# The model of the common structure for the illusions given by their suffixes
-# ("" for one illusion alone). `equal`: the loadings equal across illusions
-# (each dimension keeps its first variable as the marker). A dimension with one
-# variable is that variable.
-cfa_syntax <- function(suffixes, equal = FALSE) {
-  lines <- c()
-  for (s in suffixes) {
-    for (k in names(dims)) {
-      v <- codes[dims[[k]]]
-      lab <- if (equal) paste0("l", k, "_", v, "*") else ""
-      lines <- c(lines, paste0("D", k, s, " =~ ", paste0(lab, v, s, collapse = " + ")))
-      if (length(v) == 1) lines <- c(lines, paste0(v, s, " ~~ 0*", v, s))
-    }
-  }
-  if (length(suffixes) > 1) {
-    v <- codes[unlist(dims)]
-    for (p in combn(suffixes, 2, simplify = FALSE)) {
-      lines <- c(lines, paste0(v, p[1], " ~~ ", v, p[2]))
-    }
-  }
-  paste(lines, collapse = "\n")
-}
-fit_cfa <- function(model, data) {
-  suppressWarnings(lavaan::cfa(model, data = data, estimator = "MLR", missing = "fiml"))
-}
-fit_indices <- function(f) {
-  i <- c("cfi.robust", "tli.robust", "rmsea.robust", "srmr")
-  ok <- lavaan::lavInspect(f, "converged")
-  x <- if (ok) lavaan::fitMeasures(f, i) else setNames(rep(NA_real_, length(i)), i)
-  tibble(Participants = lavaan::lavInspect(f, "nobs"), CFI = x[[1]], TLI = x[[2]], RMSEA = x[[3]],
-         SRMR = x[[4]], Converged = ok,
-         Admissible = ok && isTRUE(suppressWarnings(lavaan::lavInspect(f, "post.check"))))
-}
-
-# Each illusion on its own
-cfa_data <- map(reduced, \(d) setNames(as.data.frame(scale(d)), codes[names(d)]))
-cfa_fits <- map(cfa_data, \(d) fit_cfa(cfa_syntax(""), d))
-
-imap_dfr(cfa_fits, \(f, ill) mutate(fit_indices(f), Model = illusions[[ill]], .before = 1)) |>
-  gt() |>
-  tab_header(title = "The common structure on each illusion", subtitle = "CFA, robust fit indices") |>
-  cols_label(Model = "") |>
-  fmt_number(c(CFI, TLI, RMSEA, SRMR), decimals = 3) |>
-  gt_style()
-```
-
-```{r}
-# Across illusions: the participants in every model
-shared <- Reduce(intersect, map(structure_wide, "Participant"))
-if (length(present) < 2 || length(shared) < min_shared) {
-  message("The invariance across illusions needs at least ", min_shared, " participants in every model (",
-          length(shared), " now): the full fits.")
-} else {
-  suffixes <- setNames(paste0("_", illusion_codes[present]), present)
-  joint <- imap(structure_wide, \(w, ill) {
-    w <- filter(w, Participant %in% shared)
-    z <- as.data.frame(scale(w[dim_vars]))
-    names(z) <- paste0(codes[dim_vars], suffixes[[ill]])
-    bind_cols(Participant = w$Participant, z)
-  }) |>
-    reduce(inner_join, by = "Participant")
-  fit_configural <- fit_cfa(cfa_syntax(suffixes), joint)
-  fit_metric <- fit_cfa(cfa_syntax(suffixes, equal = TRUE), joint)
-  test <- lavaan::lavTestLRT(fit_configural, fit_metric)
-  bind_rows(mutate(fit_indices(fit_configural), Model = "Configural"),
-            mutate(fit_indices(fit_metric), Model = "Metric")) |>
-    mutate(Chisq_diff = c(NA, test$`Chisq diff`[2]), Df_diff = c(NA, test$`Df diff`[2]),
-           p = c(NA, test$`Pr(>Chisq)`[2]), Delta_CFI = CFI - CFI[1]) |>
-    relocate(Model) |>
-    gt() |>
-    tab_header(title = "Invariance across illusions",
-               subtitle = paste0("CFA of every illusion's variables, ", length(shared), " participants")) |>
-    cols_label(Model = "", Chisq_diff = "Δχ² (scaled)", Df_diff = "Δdf", Delta_CFI = "ΔCFI") |>
-    fmt_number(c(CFI, TLI, RMSEA, SRMR, Chisq_diff, Delta_CFI, p), decimals = 3) |>
-    sub_missing() |>
-    gt_style()
-}
-```
-
-### Dimension Scores Across Illusions
-
-Each participant's score on each dimension, from each illusion's own CFA
-(the regression method), correlated across illusions over the participants
-in both models (Spearman). Each illusion's scores come from its own model,
-not from the joint one above. Regression scores in the joint model would be
-predicted partly from the other illusions' variables, which would inflate
-their correlations across illusions.
-
-```{r}
-#| fig-width: 7
-#| fig-height: 6
-
-# Every participant's scores, per illusion (none from a CFA that did not
-# converge)
-scores <- imap_dfr(cfa_fits, \(f, ill) {
-  if (!lavaan::lavInspect(f, "converged")) return(NULL)
-  as_tibble(lavaan::lavPredict(f, method = "regression")) |>
-    mutate(Participant = structure_wide[[ill]]$Participant[lavaan::lavInspect(f, "case.idx")],
-           Illusion_Type = ill)
-})
-
-if (length(present) < 2 || length(shared) < min_shared) {
-  message("Correlating the scores across illusions needs at least ", min_shared,
-          " participants in every model (", length(shared), " now): the full fits.")
-} else {
-  score_wide <- scores |>
-    filter(Participant %in% shared) |>
-    pivot_longer(starts_with("D"), names_to = "Dimension", values_to = "Score") |>
-    mutate(Variable = paste0(illusion_codes[Illusion_Type], " ", Dimension)) |>
-    select(Participant, Variable, Score) |>
-    pivot_wider(names_from = Variable, values_from = Score)
-  # Grouped by dimension, then illusion
-  vars_scores <- as.vector(outer(illusion_codes[present], names(dims), \(i, k) paste0(i, " D", k)))
-  r_scores <- cor(score_wide[vars_scores], method = "spearman", use = "pairwise.complete.obs")
-  as.data.frame(r_scores) |>
-    rownames_to_column("Variable1") |>
-    pivot_longer(-Variable1, names_to = "Variable2", values_to = "r") |>
-    mutate(Label = if_else(Variable1 == Variable2, "", sub("^(-?)0\\.", "\\1.", sprintf("%.2f", r))),
-           Variable1 = factor(Variable1, levels = rev(vars_scores)),
-           Variable2 = factor(Variable2, levels = vars_scores)) |>
-    ggplot(aes(Variable2, Variable1, fill = r)) +
-    geom_tile(colour = "white", linewidth = 0.4) +
-    geom_text(aes(label = Label), size = 3) +
-    scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-1, 1), name = "rho") +
-    labs(x = NULL, y = NULL, title = "Dimension scores across illusions",
-         subtitle = paste0("Spearman correlations, ", length(shared), " participants; ",
-                           paste(dim_labels, collapse = ", "))) +
-    coord_equal() +
-    theme_minimal(base_size = 9) +
-    theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank())
-}
-```

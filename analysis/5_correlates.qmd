@@ -1,0 +1,1110 @@
+---
+title: "IllusionComputationalModel - Dispositional Correlates"
+editor: source
+editor_options:
+  chunk_output_type: console
+format:
+  html:
+    code-fold: true
+    self-contained: false
+    toc: true
+execute:
+  cache: false
+---
+
+Do the participants' model parameters and dimensions (`4_reliability.qmd`)
+go with their personality? Most of the studies pooled here also had their
+participants answer two short personality questionnaires: the IPIP-6, for
+the six dimensions of the HEXACO model (the "Big Six"), and the brief form of
+the PID-5, for the five domains of maladaptive personality of the DSM-5. This
+script extracts them, and correlates them with every variable of the
+correlation matrix of `4_reliability.qmd`: the dimension scores, the model
+parameters and the empirical indices.
+
+Like the other scripts, it never loads a fit. It reads the participants'
+variables that `4_reliability.qmd` saves (`4_reliability_variables.rds`,
+written straight after its correlation matrix), and the questionnaires from
+the studies' own repositories, as `0_preprocessing.qmd` reads the trials.
+
+The correlations are Pearson's, on rank-normalised variables, as in
+`4_reliability.qmd` (the user, 2026-12-17; Spearman's ρ until then): every
+variable is replaced by the normal quantile at its rank, Φ⁻¹((rank − ½) / n),
+which keeps its order and makes its distribution normal. Several of the
+variables have heavy tails ("The Correlation Matrix", below), and the Bayes
+factor's model is a bivariate normal one. "Sensitivity to the Correlation",
+below, gives what Spearman's ρ, or Pearson's r on the raw values, would
+change.
+
+## Loading
+
+```{r}
+#| warning: false
+#| error: false
+
+library(tidyverse)
+library(gt)
+
+# The variables of 4_reliability.qmd's correlation matrix, per participant,
+# centred within study: the dimension scores, the model parameters and the
+# empirical indices, with the kind of each and the order of the matrix
+variables_file <- if (dir.exists("server")) "4_reliability_variables.rds" else "analysis/4_reliability_variables.rds"
+if (!file.exists(variables_file)) stop(variables_file, " is missing: render 4_reliability.qmd first.")
+variables <- readRDS(variables_file)
+
+# The rank-based inverse normal transformation, as in 4_reliability.qmd: the
+# normal quantile at each value's rank, (rank - 1/2) / n, ties averaged,
+# missing values left out
+rank_normal <- function(x) qnorm((rank(x, na.last = "keep") - 0.5) / sum(!is.na(x)))
+
+# A correlation as printed in a tile: two decimals, no leading zero, and no
+# minus sign on one that rounds to zero
+format_r <- function(r) {
+  label <- sub("^(-?)0\\.", "\\1.", sprintf("%.2f", r))
+  label[round(r, 2) == 0] <- ".00"
+  label
+}
+
+# The tables, in the style of 4_reliability.qmd
+gt_style <- function(tab) {
+  tab |>
+    cols_align("center", columns = where(is.numeric)) |>
+    tab_options(table.font.size = px(13), heading.title.font.size = px(16),
+                heading.subtitle.font.size = px(13), data_row.padding = px(3),
+                row_group.font.weight = "bold", row_group.background.color = "#F5F5F5")
+}
+```
+
+## Personality Traits
+
+### The Questionnaires
+
+- **The IPIP-6** (Sibley et al., 2011): 24 items, four per dimension, half of
+  them reverse-keyed: Extraversion, Agreeableness, Conscientiousness,
+  Neuroticism, Openness and Honesty-Humility.
+- **The PID-5-BF** (Krueger et al., 2013): 25 items, five per domain, none
+  reverse-keyed, from "very or often false" (0) to "very or often true" (3):
+  Negative Affect, Detachment, Antagonism, Disinhibition and Psychoticism.
+
+Five of the seven studies used both. A dimension's score is the mean of its
+items, the reverse-keyed ones reversed first, as the studies' own scripts
+compute it. The studies stored them differently:
+
+- **Validation** has the scores only, computed by the study, from 0 to 100.
+- **Reliability** has the items, the reverse-keyed ones already reversed, and
+  the scores, which are their means: the IPIP-6 from 0 to 1, the PID-5 from 0
+  to 3.
+- **International** and **Suggestibility** have the raw items: the IPIP-6
+  from 0 to 1 (reversed as 1 − x), the PID-5 from 0 to 3.
+- **PCS** has the raw items: the IPIP-6 from 1 to 7 (reversed as 8 − x). Its
+  experiment stored the four answers of the PID-5 as 0, 0.5, 1 and 2
+  (`experiment/questionnaires.js` of its repository), recoded here to 0–3.
+- **EEG** has no questionnaire, and **Self-Association** others (the AAQ-II,
+  the DASS-21 and the MEQ-30), neither of these two.
+
+```{r}
+# The participant files, as 0_preprocessing.qmd reads them
+github <- "https://raw.githubusercontent.com/RealityBending/"
+sources <- tribble(
+  ~Study,           ~File,
+  "Validation",     "IllusionGameValidation/refs/heads/main/data/study3.csv",
+  "Reliability",    "IllusionGameReliability/refs/heads/main/data/raw_questionnaires.csv",
+  "International",  "IllusionGameInternational/refs/heads/main/data/rawdata_participants.csv",
+  "Suggestibility", "IllusionGameSuggestibility/refs/heads/main/data/rawdata_participants.csv",
+  "PCS",            "IllusionGamePhenomenologicalControl/refs/heads/main/data/rawdata_participants.csv"
+)
+raw <- map(set_names(sources$File, sources$Study), \(f) read.csv(paste0(github, f)))
+
+# The dimensions, as the studies name them, and their labels
+ipip_dims <- c(Extraversion = "Extraversion", Agreeableness = "Agreeableness",
+               Conscientiousness = "Conscientiousness", Neuroticism = "Neuroticism", Openness = "Openness",
+               HonestyHumility = "Honesty-Humility")
+pid_dims <- c(NegativeAffect = "Negative Affect", Detachment = "Detachment", Antagonism = "Antagonism",
+              Disinhibition = "Disinhibition", Psychoticism = "Psychoticism")
+trait_labels <- c(set_names(ipip_dims, paste0("IPIP6_", names(ipip_dims))),
+                  set_names(pid_dims, paste0("PID5_", names(pid_dims))))
+trait_vars <- names(trait_labels)
+questionnaire_of <- \(trait) if_else(startsWith(trait, "IPIP6"), "IPIP-6", "PID-5")
+
+# The pattern of the items' names of each dimension: prefix, the dimension's
+# name in the file, and what follows it
+items_of <- \(prefix, names_in_file, then) set_names(paste0("^", prefix, names_in_file, then), names(names_in_file))
+# PCS abbreviates the dimensions
+ipip_pcs <- c(Extraversion = "Ext", Agreeableness = "Agr", Conscientiousness = "Cons", Neuroticism = "Neuro",
+              Openness = "Open", HonestyHumility = "HonHum")
+pid_pcs <- c(NegativeAffect = "NegAff", Detachment = "Det", Antagonism = "Ant", Disinhibition = "Dis",
+             Psychoticism = "Psy")
+# PCS's PID-5 answers, back to 0-3
+pid_pcs_recode <- function(x) {
+  stopifnot(all(x %in% c(0, 0.5, 1, 2) | is.na(x)))
+  unname(c(`0` = 0, `0.5` = 1, `1` = 2, `2` = 3)[as.character(x)])
+}
+
+# The items of each dimension of a questionnaire, recoded, and the
+# reverse-keyed ones (`_R` at the end of their name) reversed as
+# `reverse_from` - x
+items_by_dimension <- function(d, patterns, n_items, reverse_from = NA, recode = identity) {
+  map(patterns, \(pattern) {
+    it <- d[grepl(pattern, names(d))]
+    stopifnot(ncol(it) == n_items)
+    it[] <- lapply(it, recode)
+    reversed <- grepl("_R$", names(it))
+    stopifnot(!any(reversed) || !is.na(reverse_from))
+    it[reversed] <- reverse_from - it[reversed]
+    it
+  })
+}
+same_names <- \(x) set_names(names(x))
+items <- list(
+  Reliability = list(IPIP6 = items_by_dimension(raw$Reliability, items_of("Item_IPIP6_", same_names(ipip_dims), "_"), 4),
+                     PID5 = items_by_dimension(raw$Reliability, items_of("Item_PID5_", same_names(pid_dims), "_"), 5)),
+  International = list(IPIP6 = items_by_dimension(raw$International, items_of("IPIP6_", same_names(ipip_dims), "_"), 4,
+                                                  reverse_from = 1),
+                       PID5 = items_by_dimension(raw$International, items_of("PID5_", same_names(pid_dims), "_"), 5)),
+  Suggestibility = list(IPIP6 = items_by_dimension(raw$Suggestibility, items_of("IPIP6_", same_names(ipip_dims), "_"), 4,
+                                                   reverse_from = 1),
+                        PID5 = items_by_dimension(raw$Suggestibility, items_of("PID5_", same_names(pid_dims), "_"), 5)),
+  PCS = list(IPIP6 = items_by_dimension(raw$PCS, items_of("ipip_", ipip_pcs, "[0-9]"), 4, reverse_from = 8),
+             PID5 = items_by_dimension(raw$PCS, items_of("pid_", pid_pcs, "[0-9]"), 5, recode = pid_pcs_recode))
+)
+
+# Every participant's scores, on the scale of their study, with the ID of the
+# trials (0_preprocessing.qmd), of those who answered at least one questionnaire
+scores_of <- \(q, prefix) as_tibble(map(set_names(q, paste0(prefix, names(q))), rowMeans))
+trait_scores <- bind_rows(
+  imap_dfr(items, \(q, study) {
+    bind_cols(tibble(Study = study, Participant = raw[[study]]$Participant),
+              scores_of(q$IPIP6, "IPIP6_"), scores_of(q$PID5, "PID5_"))
+  }),
+  transmute(raw$Validation, Study = "Validation", Participant, across(all_of(trait_vars)))
+) |>
+  mutate(Participant = paste0("IllusionGame", Study, "_", Participant)) |>
+  filter(if_any(all_of(trait_vars), \(x) !is.na(x)))
+stopifnot(!anyDuplicated(trait_scores$Participant))
+```
+
+### Internal Consistency
+
+Cronbach's α of each dimension, in each study that has the items, over every
+participant who answered them. It also checks the scoring: a reverse-keyed
+item left as it is would lower α, or turn it negative. The IPIP-6 and the
+PID-5-BF are short, so values from .6 to .8 are usual.
+
+```{r}
+cronbach <- function(it) {
+  it <- as.matrix(na.omit(it))
+  k <- ncol(it)
+  k / (k - 1) * (1 - sum(apply(it, 2, var)) / var(rowSums(it)))
+}
+alpha_colour <- \(x) scales::col_numeric(c("#FFEBEE", "#FFF8E1", "#C8E6C9", "#2E7D32"),
+                                         domain = c(0.4, 0.9))(pmin(pmax(x, 0.4), 0.9))
+
+imap_dfr(items, \(q, study) {
+  tibble(Study = study, Trait = c(paste0("IPIP6_", names(q$IPIP6)), paste0("PID5_", names(q$PID5))),
+         alpha = c(map_dbl(q$IPIP6, cronbach), map_dbl(q$PID5, cronbach)))
+}) |>
+  pivot_wider(names_from = Study, values_from = alpha) |>
+  mutate(Questionnaire = questionnaire_of(Trait), Trait = trait_labels[Trait]) |>
+  gt(groupname_col = "Questionnaire") |>
+  tab_header(title = "Internal consistency", subtitle = "Cronbach's α, in each study that has the items") |>
+  cols_label(Trait = "") |>
+  fmt_number(-c(Trait, Questionnaire), decimals = 2) |>
+  data_color(-c(Trait, Questionnaire), fn = alpha_colour) |>
+  tab_source_note("Validation has the scores only.") |>
+  gt_style()
+```
+
+### The Participants
+
+The participants who answered the questionnaires and are in all three full
+fits, i.e. in the matrix of `4_reliability.qmd`. The scales differ between
+studies, so each trait is standardised within study, over these participants.
+That also removes the differences between the studies' means, as centring
+does for the variables of `4_reliability.qmd`. Each trait is then
+rank-normalised over all of them, as the variables are.
+
+```{r}
+# The traits of the participants of the matrix, standardised within study
+traits_std <- inner_join(select(variables$data, Participant, Study), select(trait_scores, -Study),
+                         by = "Participant") |>
+  mutate(across(all_of(trait_vars), \(x) as.numeric(scale(x))), .by = Study)
+# The participants of the matrix with their traits, then rank-normalised
+cor_data <- inner_join(variables$data, select(traits_std, -Study), by = "Participant") |>
+  mutate(across(all_of(trait_vars), rank_normal))
+
+variables$data |>
+  count(Study, name = "In the matrix") |>
+  left_join(count(trait_scores, Study, name = "With the questionnaires"), by = "Study") |>
+  left_join(count(cor_data, Study, name = "Both"), by = "Study") |>
+  mutate(across(-Study, \(x) replace_na(x, 0L))) |>
+  arrange(desc(Both)) |>
+  gt() |>
+  tab_header(title = "Participants per study",
+             subtitle = "In the matrix of 4_reliability.qmd (all three full fits), with the questionnaires, and both") |>
+  grand_summary_rows(columns = -Study, fns = list(Total = ~ sum(.)), fmt = ~ fmt_integer(.)) |>
+  gt_style()
+```
+
+The PID-5 domains are maladaptive variants of the IPIP-6 dimensions: Negative
+Affect of high Neuroticism, Detachment of low Extraversion, Antagonism of low
+Agreeableness and Honesty-Humility, Disinhibition of low Conscientiousness,
+and Psychoticism, more loosely, of high Openness. Their correlations here,
+across the pooled studies, are a check that the scores mean the same thing in
+every study.
+
+```{r}
+#| fig-width: 7
+#| fig-height: 6
+
+r_traits <- cor(cor_data[trait_vars], use = "pairwise.complete.obs")
+as.data.frame(r_traits) |>
+  rownames_to_column("Trait1") |>
+  pivot_longer(-Trait1, names_to = "Trait2", values_to = "r") |>
+  mutate(Label = if_else(Trait1 == Trait2, "", format_r(r)),
+         Trait1 = factor(trait_labels[Trait1], levels = rev(trait_labels)),
+         Trait2 = factor(trait_labels[Trait2], levels = trait_labels)) |>
+  ggplot(aes(Trait2, Trait1, fill = r)) +
+  geom_tile(colour = "white", linewidth = 0.5) +
+  geom_text(aes(label = Label), size = 3) +
+  scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-1, 1), name = "r") +
+  labs(x = NULL, y = NULL, title = "The traits among themselves",
+       subtitle = paste0("Pearson correlations, ", nrow(cor_data),
+                         " participants, standardised within study and rank-normalised")) +
+  coord_equal() +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank(),
+        plot.title = element_text(face = "bold"))
+```
+
+## The Correlation Matrix
+
+Every variable of the correlation matrix of `4_reliability.qmd` against every
+trait: Pearson correlations over the participants who have both, pairwise.
+The variables are as they enter that matrix (centred within study and
+rank-normalised; the dimension scores made from them), the traits
+standardised within study and rank-normalised. The rows are grouped by kind (the dimension
+scores, the model parameters and the empirical indices), each in the order of
+that matrix (its clustering), so that the variables that go together there
+sit together here.
+
+Each correlation is weighed by a Bayes factor (BF~10~): how much more likely
+the data are if the two variables correlate than if they do not. It needs a
+prior on the correlation under the first hypothesis. The prior here is
+BayesFactor's "medium.narrow" (the user's choice, 2026-12-17), a beta(√27, √27)
+stretched over −1 to 1. Its SD is .30, and 95% of its mass lies within ±.57,
+so it gives little weight to correlations above .5, which are implausible
+between the parameters of a task and self-reported traits. The evidence has
+three levels:
+
+- **BF~10~ > 3** is evidence of a correlation (bold).
+- **BF~10~ < 1/3** (BF~01~ > 3) is evidence of no correlation (faded).
+- **Between the two**, the data cannot tell (grey).
+
+With some 2,000 participants, the evidence grows so fast with |r| that the
+prior's width matters little (the sensitivity table below). The Bayes factor
+is BayesFactor's for a correlation (`correlationBF()`), whose model is a
+bivariate normal one: the rank-normalisation gives each variable a normal
+distribution. Its FDR-corrected *p*-values are kept, as a check for the
+readers who prefer them.
+
+The variables are rank-normalised (the user, 2026-12-17) because several have
+heavy tails: the PSE, the JND, the RTs and IES, and the outlier proportions
+(excess kurtosis from 4 to about 150), from the few participants whose
+psychometric function is nearly flat or who respond at random. Pearson's r on
+the raw values lets these tails drive some correlations: Attentional Lapses
+with Antagonism is .082 on the raw variables, with evidence of a correlation
+(BF~10~ > 3), against .041 here, where the evidence is inconclusive. Spearman's ρ, used until then, gives nearly the same
+correlations as these, but computes its Bayes factor on ranks, which are not
+normal, and leaves the dimension scores made from the raw values
+(`4_reliability.qmd`, "Sensitivity to the Correlation").
+
+The colours stop at the largest correlation, which is much weaker than most
+of those within `4_reliability.qmd`.
+
+```{r}
+# Each variable of the matrix, by kind, in the order of the matrix
+kinds <- c("Dimension scores", "Model parameters", "Empirical indices")
+row_vars <- tibble(Variable = variables$order) |>
+  mutate(Kind = factor(case_when(Variable %in% variables$scores ~ kinds[1],
+                                 Variable %in% variables$indices$Variable ~ kinds[3],
+                                 .default = kinds[2]), levels = kinds))
+
+# The prior on the correlation and the threshold of the Bayes factors (the
+# user, 2026-12-17)
+bf_prior <- "medium.narrow"
+bf_threshold <- 3
+evidence_levels <- c("Correlation", "Inconclusive", "No correlation")
+evidence_of <- \(bf) factor(case_when(bf > bf_threshold ~ evidence_levels[1], bf < 1 / bf_threshold ~ evidence_levels[3],
+                                      .default = evidence_levels[2]), levels = evidence_levels)
+
+# A variable with a trait, over the participants who have both: Pearson's r,
+# its p-value, and the Bayes factor of a correlation, under each prior in
+# `priors`. `ranks`: on the ranks instead (Spearman's rho, for the
+# sensitivity analysis)
+correlation_test <- function(v, t, priors = bf_prior, data = cor_data, ranks = FALSE) {
+  ok <- complete.cases(data[[v]], data[[t]])
+  x <- data[[v]][ok]
+  y <- data[[t]][ok]
+  if (ranks) {
+    x <- rank(x)
+    y <- rank(y)
+  }
+  test <- cor.test(x, y)
+  bf <- map_dbl(priors, \(prior) BayesFactor::extractBF(BayesFactor::correlationBF(y, x, rscale = prior),
+                                                       onlybf = TRUE))
+  tibble(r = unname(test$estimate), p = test$p.value, N = sum(ok), !!!set_names(as.list(bf), paste0("BF_", priors)))
+}
+# Every variable with every trait
+correlations <- expand_grid(row_vars, Trait = trait_vars) |>
+  mutate(Test = map2(Variable, Trait, correlation_test)) |>
+  unnest(Test) |>
+  rename(BF = paste0("BF_", bf_prior)) |>
+  mutate(Evidence = evidence_of(BF), p_fdr = p.adjust(p, method = "fdr"))
+
+# For the readers of p-values: how many of the correlations with evidence are
+# also significant after FDR correction over the same correlations
+fdr_check <- function(d) {
+  with_evidence <- d$Evidence == evidence_levels[1]
+  n_fdr <- sum(d$p_fdr < 0.05)
+  if (all(d$p_fdr[with_evidence] < 0.05)) {
+    paste0("all ", sum(with_evidence), " correlations with BF~10~ > ", bf_threshold, " are also significant after ",
+           "FDR correction over the same correlations (", n_fdr, " are)")
+  } else {
+    paste0(sum(d$p_fdr[with_evidence] < 0.05), " of the ", sum(with_evidence), " correlations with BF~10~ > ",
+           bf_threshold, " are also significant after FDR correction over the same correlations (", n_fdr, " are)")
+  }
+}
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: !expr 2.5 + 0.17 * length(variables$order)
+#| fig-dpi: 130
+
+# The colours stop at the largest correlation, here and in the tables below
+r_max <- ceiling(max(abs(correlations$r)) * 20) / 20
+r_colour <- \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"),
+                                       domain = c(-r_max, r_max))(pmin(pmax(x, -r_max), r_max))
+# The values' colour by the evidence: dark (and bold) for a correlation, grey
+# when inconclusive, faded for evidence of none
+evidence_text <- set_names(c("grey5", "grey45", "grey70"), evidence_levels)
+correlations |>
+  mutate(Label = format_r(r),
+         Questionnaire = questionnaire_of(Trait),
+         Trait = factor(trait_labels[Trait], levels = trait_labels),
+         Variable = factor(Variable, levels = rev(variables$order))) |>
+  ggplot(aes(Trait, Variable, fill = r)) +
+  geom_tile(colour = "white", linewidth = 0.3) +
+  geom_text(aes(label = Label, fontface = if_else(Evidence == evidence_levels[1], "bold", "plain"),
+                colour = I(evidence_text[as.character(Evidence)])), size = 2.3) +
+  facet_grid(Kind ~ Questionnaire, scales = "free", space = "free") +
+  # The traits' names at the top, the matrix being tall
+  scale_x_discrete(position = "top") +
+  scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-r_max, r_max),
+                       oob = scales::squish, name = "r") +
+  labs(x = NULL, y = NULL,
+       title = "The variables of the structure analysis and the personality traits",
+       subtitle = paste0("Pearson correlations of rank-normalised variables, ", min(correlations$N), " to ",
+                         max(correlations$N),
+                         " participants; bold: BF10 > ", bf_threshold, " (",
+                         sum(correlations$Evidence == evidence_levels[1]), "), faded: BF01 > ", bf_threshold,
+                         " (", sum(correlations$Evidence == evidence_levels[3]), "), of ", nrow(correlations),
+                         "; prior ", bf_prior)) +
+  theme_minimal(base_size = 10) +
+  theme(axis.text.x.top = element_text(angle = 45, hjust = 0, vjust = 0),
+        axis.text.y = element_text(size = 7), panel.grid = element_blank(),
+        strip.text = element_text(face = "bold"), strip.placement = "outside",
+        strip.text.y = element_text(angle = 0, hjust = 0), plot.title = element_text(face = "bold"),
+        plot.title.position = "plot")
+```
+
+Over the whole matrix, `r fdr_check(correlations)`.
+
+### The Prior
+
+How many correlations have evidence of a correlation, and of none, under the
+prior used here and under two wider ones that BayesFactor offers: "medium",
+its default, and "ultrawide", uniform over −1 to 1. The smallest |r| with
+evidence of a correlation shows how little the threshold moves.
+
+```{r}
+# The Bayes factors of every correlation under the two other priors
+other_priors <- c("medium", "ultrawide")
+prior_scales <- c(medium.narrow = 1 / sqrt(27), medium = 1 / 3, ultrawide = 1)
+bf_other <- correlations |>
+  select(Variable, Trait) |>
+  mutate(Test = map2(Variable, Trait, \(v, t) correlation_test(v, t, priors = other_priors))) |>
+  unnest(Test) |>
+  select(Variable, Trait, starts_with("BF_"))
+
+correlations |>
+  select(Variable, Trait, r, BF) |>
+  rename(!!paste0("BF_", bf_prior) := BF) |>
+  left_join(bf_other, by = c("Variable", "Trait")) |>
+  pivot_longer(starts_with("BF_"), names_to = "Prior", names_prefix = "BF_", values_to = "BF") |>
+  summarise(Correlation = sum(BF > bf_threshold), None = sum(BF < 1 / bf_threshold),
+            Inconclusive = n() - Correlation - None, Smallest = min(abs(r[BF > bf_threshold])), .by = Prior) |>
+  mutate(Scale = prior_scales[Prior], SD = sqrt(1 / (2 / Scale + 1)),
+         Prior = if_else(Prior == bf_prior, paste(Prior, "(used)"), Prior)) |>
+  select(Prior, Scale, SD, Correlation, Inconclusive, None, Smallest) |>
+  gt() |>
+  tab_header(title = "The prior on the correlation",
+             subtitle = paste0("Evidence over the ", nrow(correlations), " correlations of the matrix")) |>
+  tab_spanner("Correlations", c(Correlation, Inconclusive, None)) |>
+  cols_label(Scale = "Scale (r)", SD = "Prior SD", Correlation = paste0("BF10 > ", bf_threshold),
+             None = paste0("BF01 > ", bf_threshold), Smallest = "Smallest |r| with BF10 > 3") |>
+  fmt_number(c(Scale, SD, Smallest), decimals = 3) |>
+  tab_source_note("The prior is a beta(1/r, 1/r) stretched over −1 to 1, whose SD is 1/√(2/r + 1).") |>
+  gt_style()
+```
+
+### The Correlations with Evidence
+
+The correlations with evidence of a correlation (BF~10~ > `r bf_threshold`),
+by kind of variable and from the strongest, with their FDR-corrected
+*p*-value.
+
+```{r}
+with_evidence <- filter(correlations, Evidence == evidence_levels[1])
+if (nrow(with_evidence) == 0) {
+  message("No correlation has BF10 > ", bf_threshold, ".")
+} else {
+  with_evidence |>
+    arrange(Kind, desc(abs(r))) |>
+    transmute(Kind, Variable, Questionnaire = questionnaire_of(Trait), Trait = trait_labels[Trait], r, N, BF, p_fdr) |>
+    gt(groupname_col = "Kind") |>
+    tab_header(title = "Correlations with the personality traits",
+               subtitle = paste0("BF10 > ", bf_threshold, " (prior ", bf_prior, ")")) |>
+    cols_label(BF = "BF10", p_fdr = "p (FDR)") |>
+    fmt_number(r, decimals = 3) |>
+    fmt_integer(N) |>
+    fmt(BF, fns = \(x) insight::format_bf(x, name = NULL)) |>
+    fmt(p_fdr, fns = \(x) insight::format_p(x, stars = FALSE, name = NULL)) |>
+    data_color(r, fn = r_colour) |>
+    tab_source_note(paste0("p (FDR): corrected over the ", nrow(correlations), " correlations of the matrix.")) |>
+    gt_style()
+}
+```
+
+### Do the Studies Agree?
+
+The studies differ in their participants and in how they asked the
+questions, and a pooled correlation could come from one of them. For the
+dimension scores, each correlation with evidence (BF~10~ > `r bf_threshold`)
+is computed again within each study that has the questionnaires.
+International, with some 40 participants, is too small to say much on its
+own.
+
+```{r}
+study_n <- count(cor_data, Study) |> arrange(desc(n))
+dimension_evidence <- filter(correlations, Kind == "Dimension scores", Evidence == evidence_levels[1])
+if (nrow(dimension_evidence) == 0) {
+  message("No correlation of a dimension score has BF10 > ", bf_threshold, ".")
+} else {
+  by_study <- dimension_evidence |>
+    mutate(Study_r = map2(Variable, Trait, \(v, t) {
+      enframe(map_dbl(split(cor_data, cor_data$Study), \(d) {
+        cor(d[[v]], d[[t]], use = "pairwise.complete.obs")
+      }), name = "Study", value = "r")
+    })) |>
+    select(Variable, Trait, Pooled = r, Study_r) |>
+    unnest(Study_r) |>
+    mutate(Study = factor(Study, levels = study_n$Study)) |>
+    arrange(Study) |>
+    pivot_wider(names_from = Study, values_from = r) |>
+    # The share of the studies of more than 100 participants whose correlation
+    # has the sign of the pooled one
+    mutate(Agree = rowMeans(sign(pick(all_of(study_n$Study[study_n$n > 100]))) == sign(Pooled))) |>
+    arrange(match(Variable, variables$order), match(Trait, trait_vars))
+  by_study |>
+    mutate(Trait = trait_labels[Trait]) |>
+    gt(groupname_col = "Variable") |>
+    tab_header(title = "The dimension scores' correlations, study by study",
+               subtitle = paste0("Pearson's r, pooled and within each study, for the correlations with BF10 > ",
+                                 bf_threshold, " when pooled")) |>
+    tab_spanner("Within study", all_of(study_n$Study)) |>
+    cols_label(.list = c(list(Trait = "", Agree = "Same sign"),
+                         as.list(set_names(paste0(study_n$Study, " (", study_n$n, ")"), study_n$Study)))) |>
+    fmt_number(c(Pooled, all_of(study_n$Study)), decimals = 2) |>
+    fmt_percent(Agree, decimals = 0) |>
+    data_color(c(Pooled, all_of(study_n$Study)), fn = r_colour) |>
+    tab_source_note(paste0("Same sign: the share of the studies of more than 100 participants (",
+                           paste(study_n$Study[study_n$n > 100], collapse = ", "),
+                           ") whose correlation has the sign of the pooled one.")) |>
+    gt_style()
+}
+```
+
+::: {.callout-note}
+**As of 2026-12-17** (with the seven lower-order and two higher-order
+dimensions of `4_reliability.qmd`, its redundant parameters now removed by
+their correlation): personality goes with how the participants decide more
+than with how much the illusions move them, and weakly: no correlation
+exceeds .15 in absolute value. Of the 825, 154 have evidence of a correlation
+(BF~10~ > 3, from |r| = .06), all of them also significant after FDR
+correction, and 528 have evidence of none (all with |r| < .04). Of the 28
+correlations of the dimension scores with evidence, 25 have the sign of the
+pooled one in each of the four larger studies, two in three of them, and one
+in two (Attentional Lapses with Psychoticism), so no one study makes them.
+
+- **Encoding Precision** (H2) relates the most: higher with Honesty-Humility
+  (.15) and Conscientiousness (.07), lower with Disinhibition (−.14),
+  Antagonism, Psychoticism and Extraversion (−.12) and Negative Affect
+  (−.07). Sensorimotor Latency, its strongest part, goes the same way.
+  Evidence Fluctuation goes the other way (Extraversion .12,
+  Honesty-Humility −.12), and so do Attentional Lapses (Honesty-Humility
+  −.11, Extraversion .08).
+- **Careful Responding** and **Response Caution** have evidence of no
+  correlation with all 11 traits (|r| ≤ .04).
+- Of the three **illusion sensitivities**, only the Ebbinghaus one relates
+  to more than one trait, and weakly: Negative Affect (.12), Neuroticism
+  (.11), Conscientiousness (−.09) and Psychoticism (.08). The Ebbinghaus
+  drift's PSE follows, with Negative Affect (.13). The Müller-Lyer and
+  Vertical-Horizontal sensitivities have evidence of a correlation with one
+  trait each, at the threshold (Honesty-Humility .07, BF~10~ = 6;
+  Extraversion .06, BF~10~ = 3), and evidence of none with 7 and 9 of the
+  11.
+- The traits correlate with one another as they should across the pooled
+  studies (Neuroticism and Negative Affect .69, Conscientiousness and
+  Disinhibition −.50, Extraversion and Detachment −.42, Honesty-Humility and
+  Antagonism −.38), so the scoring holds.
+- **The choice of correlation** (below) leaves these conclusions as they are.
+  Under Spearman's ρ or Pearson's r on the raw values, 137 and 140 of the 154
+  correlations keep their evidence, and one correlation each has the opposite
+  evidence: Encoding Precision with Negative Affect under Spearman's ρ (−.03,
+  against −.07 here; its score there is made without the lapses, which are
+  in Careful Responding), and the Ebbinghaus outlier proportion with
+  Antagonism under raw Pearson (.08, against .04 here, from the outliers'
+  heavy tail).
+:::
+
+### Sensitivity to the Correlation
+
+The same correlations under the two alternatives of `4_reliability.qmd`
+("Sensitivity to the Correlation"): **Spearman's ρ**, with its Bayes factor
+computed on the ranks (as here until 2026-12-17), and **Pearson's r on the
+raw values**. Each is computed on the variables centred within study but not
+rank-normalised, with the traits standardised within study only, and with
+its own dimension scores: those of its own hierarchical EGA, each matched to
+the score of the same name here.
+
+```{r}
+# Every variable with every trait under each alternative, with its own
+# dimension scores, the raw variables and the traits standardised within study
+alternative_correlations <- imap_dfr(c(Spearman = TRUE, Pearson = FALSE), \(ranks, choice) {
+  d <- variables$alternatives[[choice]] |>
+    inner_join(variables$data_raw, by = "Participant") |>
+    inner_join(select(traits_std, -Study), by = "Participant")
+  expand_grid(Variable = variables$order, Trait = trait_vars) |>
+    mutate(Choice = choice, Test = map2(Variable, Trait, \(v, t) correlation_test(v, t, data = d, ranks = ranks))) |>
+    unnest(Test) |>
+    rename(BF = paste0("BF_", bf_prior))
+}) |>
+  mutate(Evidence = evidence_of(BF)) |>
+  left_join(select(correlations, Variable, Trait, Kind, r_used = r, BF_used = BF, Evidence_used = Evidence),
+            by = c("Variable", "Trait"))
+
+choice_labels <- c(Used = "Pearson's r, rank-normalised (used)", Spearman = "Spearman's ρ",
+                   Pearson = "Pearson's r, raw values")
+opposite <- \(a, b) (a == evidence_levels[1] & b == evidence_levels[3]) | (a == evidence_levels[3] & b == evidence_levels[1])
+bind_rows(
+  summarise(correlations, Choice = "Used", Correlation = sum(Evidence == evidence_levels[1]),
+            None = sum(Evidence == evidence_levels[3]), Scores = sum(Kind == kinds[1] & Evidence == evidence_levels[1]),
+            Largest = max(abs(r))),
+  summarise(alternative_correlations, Correlation = sum(Evidence == evidence_levels[1]),
+            None = sum(Evidence == evidence_levels[3]), Scores = sum(Kind == kinds[1] & Evidence == evidence_levels[1]),
+            Largest = max(abs(r)), Both = sum(Evidence == evidence_levels[1] & Evidence_used == evidence_levels[1]),
+            Only_used = sum(Evidence_used == evidence_levels[1] & Evidence != evidence_levels[1]),
+            Only_this = sum(Evidence == evidence_levels[1] & Evidence_used != evidence_levels[1]),
+            Opposite = sum(opposite(Evidence, Evidence_used)), Max_difference = max(abs(r - r_used)), .by = Choice)
+) |>
+  mutate(Choice = choice_labels[Choice]) |>
+  gt() |>
+  tab_header(title = "The personality correlates under another correlation",
+             subtitle = paste0("Of the ", nrow(correlations), " correlations; each choice with its own dimension scores")) |>
+  tab_spanner("Evidence", c(Correlation, None, Scores)) |>
+  tab_spanner("Against the correlations used", c(Both, Only_used, Only_this, Opposite, Max_difference)) |>
+  cols_label(Choice = "", Correlation = paste0("BF10 > ", bf_threshold), None = paste0("BF01 > ", bf_threshold),
+             Scores = "of the scores", Largest = "Largest |r|", Both = "BF10 > 3 in both", Only_used = "only the used",
+             Only_this = "only this one", Opposite = "Opposite evidence", Max_difference = "Largest |Δr|") |>
+  fmt_number(c(Largest, Max_difference), decimals = 3) |>
+  sub_missing() |>
+  tab_source_note(paste0("Only the used: BF10 > ", bf_threshold, " with the correlations used and not with this one; ",
+                         "only this one: the reverse. Opposite evidence: BF10 > ", bf_threshold, " under one and BF01 > ",
+                         bf_threshold, " under the other.")) |>
+  gt_style()
+
+# The correlations of the dimension scores whose evidence differs between
+# the choices, and every correlation with opposite evidence
+as_cell <- \(r, evidence) paste0(sprintf("%.3f", r), c(Correlation = " *", Inconclusive = "", `No correlation` = " –")[as.character(evidence)])
+alternative_correlations |>
+  select(Choice, Variable, Trait, Kind, r, Evidence, r_used, Evidence_used) |>
+  pivot_wider(names_from = Choice, values_from = c(r, Evidence)) |>
+  filter((Kind == kinds[1] & (Evidence_Spearman != Evidence_used | Evidence_Pearson != Evidence_used)) |
+           opposite(Evidence_Spearman, Evidence_used) | opposite(Evidence_Pearson, Evidence_used)) |>
+  arrange(Kind, match(Variable, variables$order), match(Trait, trait_vars)) |>
+  transmute(Kind, Variable, Trait = trait_labels[Trait], Used = as_cell(r_used, Evidence_used),
+            Spearman = as_cell(r_Spearman, Evidence_Spearman), Pearson = as_cell(r_Pearson, Evidence_Pearson)) |>
+  gt(groupname_col = "Kind") |>
+  tab_header(title = "Where the choice of correlation changes the evidence",
+             subtitle = "Every dimension score whose evidence differs under another choice, and every opposite evidence") |>
+  cols_label(Used = choice_labels[["Used"]], Spearman = choice_labels[["Spearman"]], Pearson = choice_labels[["Pearson"]]) |>
+  tab_source_note(paste0("*: BF10 > ", bf_threshold, "; –: BF01 > ", bf_threshold, ".")) |>
+  gt_style()
+```
+
+## Psychoticism: The Published Studies Reconciled
+
+Two published studies of the Illusion Game disagree on Psychoticism:
+
+- **Makowski et al. (2023)**, the Validation study here (ten illusions, 250
+  participants), scored a participant's sensitivity to an illusion as their
+  random slope of the errors on the strength of the illusion when
+  incongruent, in a Bayesian logistic mixed model of all their trials of
+  that illusion, the extremes of its range included. A general factor of
+  these scores was Factor *i*. Psychoticism correlated negatively with the
+  Müller-Lyer score (BF~10~ ≈ 36), the Vertical-Horizontal one (≈ 67) and
+  Factor *i* (≈ 35).
+- **Makowski et al. (2026)**, the PCS study here (the three illusions of this
+  analysis, a registered report), scored it as the error rate on incongruent
+  trials, and found evidence of no correlation with Psychoticism (BF~10~ =
+  0.14 to 0.17, 295 participants). One of its unregistered correlations went
+  the other way: the IES on strong Ebbinghaus illusions, positively (ρ = .17).
+
+Both samples are here, with three others. The 2023 participants come with the
+scores of that paper, in the data file this script reads their traits from.
+PCS's participants are those that `0_preprocessing.qmd` keeps, more than its
+registered analysis did. Three questions:
+
+1. **What do the 2023 scores measure**, in the terms of this analysis?
+2. **Does each study's index relate to Psychoticism**, in each study?
+3. **What carries the 2023 correlations?**
+
+The 2023 scores, the error rates on congruent trials (where the illusion
+helps), and the error rates over all of a participant's trials (the
+extremes that only Validation showed included) are not in the matrix. They
+are rank-normalised as its variables are, the error rates after centring
+within study.
+
+```{r}
+# The scores of Makowski et al. (2023), from its data file (raw$Validation,
+# read for the traits): the sensitivity to each illusion, and Factor i
+scores_2023 <- c(ML = "MullerLyer", VH = "VerticalHorizontal", Ebb = "Ebbinghaus", `Factor i` = "i")
+labels_2023 <- set_names(paste0("2023 ", if_else(names(scores_2023) == "Factor i", "Factor i",
+                                                 paste0("Score (", names(scores_2023), ")"))), names(scores_2023))
+published_2023 <- raw$Validation |>
+  select(Participant, all_of(set_names(scores_2023, labels_2023))) |>
+  mutate(Participant = paste0("IllusionGameValidation_", Participant)) |>
+  filter(Participant %in% cor_data$Participant) |>
+  mutate(across(-Participant, rank_normal))
+
+# The error rates of 4_reliability.qmd, on congruent and on incongruent trials,
+# over the linear subrange and over all trials, centred within study and
+# rank-normalised as the variables of the matrix
+codes <- variables$illusion_codes
+error_rates <- variables$error_rates |>
+  left_join(distinct(variables$data, Participant, Study), by = "Participant") |>
+  pivot_longer(c(Congruent, Incongruent), names_to = "Condition", values_to = "Value") |>
+  mutate(Value = Value - mean(Value, na.rm = TRUE), .by = c(Trials, Illusion_Type, Condition, Study)) |>
+  mutate(Value = rank_normal(Value), .by = c(Trials, Illusion_Type, Condition)) |>
+  mutate(Variable = paste0(codes[Illusion_Type], " Error rate, ", tolower(Condition),
+                           if_else(Trials == "All", " (all trials)", ""))) |>
+  select(Participant, Variable, Value) |>
+  pivot_wider(names_from = Variable, values_from = Value)
+# A check: over the linear subrange, the incongruent error rate is the matrix's
+check <- inner_join(select(error_rates, Participant, all_of(paste(codes, "Error rate, incongruent"))),
+                    select(variables$data, Participant, all_of(paste(codes, "Error rate, incongruent"))),
+                    by = "Participant", suffix = c("", ".matrix"))
+stopifnot(all(map_lgl(codes, \(k) isTRUE(all.equal(check[[paste(k, "Error rate, incongruent")]],
+                                                    check[[paste(k, "Error rate, incongruent.matrix")]])))))
+reconcile_data <- cor_data |>
+  left_join(select(error_rates, -all_of(paste(codes, "Error rate, incongruent"))), by = "Participant") |>
+  left_join(published_2023, by = "Participant")
+
+# A dimension of 4_reliability.qmd by the end of its label ("Attentional
+# Lapses"), whatever its number
+dimension_named <- function(name) {
+  d <- c(variables$dimensions$Lower, unique(variables$dimensions$Higher))
+  found <- d[endsWith(d, name)]
+  stopifnot(length(found) == 1)
+  found
+}
+sensitivity_of <- map_chr(set_names(codes), \(k) dimension_named(paste0("Illusion Sensitivity (", k, ")")))
+```
+
+### What the 2023 Scores Measure
+
+Each 2023 score against the variables here of the same participants: the
+illusion's effect (the model's Illusion Sensitivity, and the PSE), the
+discrimination (the JND), the errors where the illusion helps and where it
+hinders, over all trials as the 2023 models used them, two dimensions of
+precision, and the share of the score's variance that the lower-order
+scores account for together.
+
+```{r}
+validation_2023 <- filter(reconcile_data, if_all(all_of(unname(labels_2023)), \(x) !is.na(x)))
+precision_dims <- c(dimension_named("Attentional Lapses"), dimension_named("Encoding Precision"))
+own_r <- \(score, variable) if (is.na(variable)) NA_real_ else cor(validation_2023[[score]], validation_2023[[variable]],
+                                                                   use = "pairwise.complete.obs")
+imap_dfr(labels_2023, \(score, k) {
+  own <- \(suffix) if (k == "Factor i") NA_character_ else paste(k, suffix)
+  tibble(Score = score,
+         Sensitivity = own_r(score, if (k == "Factor i") NA else sensitivity_of[[k]]),
+         PSE = own_r(score, own("PSE (difference)")),
+         JND = own_r(score, own("JND (difference)")),
+         Congruent = own_r(score, own("Error rate, congruent (all trials)")),
+         Incongruent = own_r(score, own("Error rate, incongruent (all trials)")),
+         Lapses = own_r(score, precision_dims[1]),
+         Precision = own_r(score, precision_dims[2]),
+         R2 = summary(lm(validation_2023[[score]] ~ as.matrix(validation_2023[variables$dimensions$Lower])))$r.squared,
+         Psychoticism = own_r(score, "PID5_Psychoticism"))
+}) |>
+  relocate(JND, .after = Incongruent) |>
+  gt() |>
+  tab_header(title = "What the scores of Makowski et al. (2023) measure",
+             subtitle = paste0("Pearson correlations over its ", nrow(validation_2023),
+                               " participants in the matrix (rank-normalised)")) |>
+  tab_spanner("The illusion's effect", c(Sensitivity, PSE)) |>
+  tab_spanner("Error rate (all trials)", c(Congruent, Incongruent)) |>
+  tab_spanner("Precision of the responses", c(JND, Lapses, Precision)) |>
+  cols_label(Score = "", Sensitivity = "Illusion Sensitivity", Lapses = "Attentional Lapses",
+             Precision = "Encoding Precision", R2 = "R² (lower-order scores)") |>
+  fmt_number(-Score, decimals = 2) |>
+  sub_missing() |>
+  data_color(c(Sensitivity, PSE, Congruent, Incongruent, JND, Lapses, Precision, Psychoticism),
+             fn = \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-1, 1), na.color = "white")(x)) |>
+  tab_source_note(paste0("The illusion's effect, the JND and the error rates: of the score's own illusion. ",
+                         "Illusion Sensitivity: the dimension score of 4_reliability.qmd. Congruent: where the ",
+                         "illusion helps. R²: of the score regressed on the lower-order scores.")) |>
+  gt_style()
+```
+
+### Psychoticism and Each Study's Index
+
+Psychoticism against the indices of both studies, and against the variables
+of this analysis that tell the illusion's effect apart from the precision of
+the responses: pooled over every participant with the questionnaires, and
+within each study of more than 100 participants. The 2023 scores exist in
+Validation only.
+
+```{r}
+# The rows, by group
+reconcile_rows <- bind_rows(
+  tibble(Group = "Makowski et al. (2023): its scores", Variable = unname(labels_2023)),
+  tibble(Group = "Makowski et al. (2026): error rate, incongruent",
+         Variable = c(paste(codes, "Error rate, incongruent"), paste(codes, "Error rate, incongruent (all trials)"))),
+  tibble(Group = "Errors where the illusion helps: error rate, congruent",
+         Variable = c(paste(codes, "Error rate, congruent"), paste(codes, "Error rate, congruent (all trials)"))),
+  tibble(Group = "The illusion's effect", Variable = c(unname(sensitivity_of), paste(codes, "PSE (difference)"))),
+  tibble(Group = "Precision", Variable = c(paste(codes, "JND (difference)"), precision_dims,
+                                           dimension_named("Sensorimotor Latency")))
+) |>
+  mutate(Group = fct_inorder(Group))
+big_studies <- count(reconcile_data, Study) |> filter(n > 100) |> arrange(desc(n)) |> pull(Study)
+psychoticism_tests <- expand_grid(reconcile_rows, Study = c("Pooled", big_studies)) |>
+  mutate(Test = map2(Variable, Study, \(v, s) {
+    d <- if (s == "Pooled") reconcile_data else filter(reconcile_data, Study == s)
+    if (sum(complete.cases(d[[v]], d$PID5_Psychoticism)) < 20) return(tibble(r = NA_real_, N = 0L, BF = NA_real_))
+    correlation_test(v, "PID5_Psychoticism", data = d) |> transmute(r, N, BF = .data[[paste0("BF_", bf_prior)]])
+  })) |>
+  unnest(Test) |>
+  mutate(Evidence = evidence_of(BF))
+
+reconcile_table <- psychoticism_tests |>
+  select(Group, Variable, Study, r, Evidence) |>
+  pivot_wider(names_from = Study, values_from = c(r, Evidence), names_glue = "{.value}__{Study}")
+reconcile_gt <- reconcile_table |>
+  gt(groupname_col = "Group") |>
+  tab_header(title = "Psychoticism and the indices of both studies",
+             subtitle = paste0("Pearson's r, rank-normalised; bold: BF10 > ", bf_threshold, ", faded: BF01 > ",
+                               bf_threshold, " (prior ", bf_prior, ")")) |>
+  tab_spanner("Within study", paste0("r__", big_studies)) |>
+  cols_hide(starts_with("Evidence__")) |>
+  cols_label(.list = c(list(Variable = "", r__Pooled = "Pooled"),
+                       as.list(set_names(big_studies, paste0("r__", big_studies))))) |>
+  fmt_number(starts_with("r__"), decimals = 2) |>
+  sub_missing() |>
+  data_color(starts_with("r__"), fn = \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-0.3, 0.3),
+                                                               na.color = "white")(pmin(pmax(x, -0.3), 0.3))) |>
+  tab_source_note(paste0("The 2023 scores: Validation only, so pooled is Validation. (all trials): the error rate over ",
+                         "all of a participant's trials; otherwise, over those of the linear subrange, as in the matrix. ",
+                         "The colours stop at ±.30.")) |>
+  gt_style()
+for (s in c("Pooled", big_studies)) {
+  e <- reconcile_table[[paste0("Evidence__", s)]]
+  reconcile_gt <- reconcile_gt |>
+    tab_style(cell_text(weight = "bold"), cells_body(columns = all_of(paste0("r__", s)), rows = which(e == evidence_levels[1]))) |>
+    tab_style(cell_text(color = "grey60"), cells_body(columns = all_of(paste0("r__", s)), rows = which(e == evidence_levels[3])))
+}
+reconcile_gt
+```
+
+### What Carries the 2023 Correlations
+
+The correlation of each 2023 score with Psychoticism, among its participants,
+and what is left of it once the variables of the same participants that the
+score goes with are partialled out: the error rate where the illusion helps
+(over all trials), the JND, both, and the lower-order scores. For
+Factor *i*, these of the three illusions together.
+
+```{r}
+# The correlation of x and y once `controls` are partialled out of both
+partial_r <- function(data, x, y, controls) {
+  d <- na.omit(data[c(x, y, controls)])
+  cor(resid(lm(d[[x]] ~ as.matrix(d[controls]))), resid(lm(d[[y]] ~ as.matrix(d[controls]))))
+}
+imap_dfr(labels_2023, \(score, k) {
+  ills <- if (k == "Factor i") codes else k
+  congruent <- paste(ills, "Error rate, congruent (all trials)")
+  jnd <- paste(ills, "JND (difference)")
+  tibble(Score = score, Raw = cor(validation_2023[[score]], validation_2023$PID5_Psychoticism, use = "pairwise.complete.obs"),
+         Congruent = partial_r(validation_2023, score, "PID5_Psychoticism", congruent),
+         JND = partial_r(validation_2023, score, "PID5_Psychoticism", jnd),
+         Both = partial_r(validation_2023, score, "PID5_Psychoticism", c(congruent, jnd)),
+         Lower = partial_r(validation_2023, score, "PID5_Psychoticism", variables$dimensions$Lower))
+}) |>
+  gt() |>
+  tab_header(title = "The 2023 scores' correlations with Psychoticism, and what carries them",
+             subtitle = paste0("Pearson's r and partial r, ", nrow(validation_2023), " participants of Makowski et al. (2023)")) |>
+  tab_spanner("Partialling out", c(Congruent, JND, Both, Lower)) |>
+  cols_label(Score = "", Raw = "r", Congruent = "Error rate, congruent", Lower = "Lower-order scores") |>
+  fmt_number(-Score, decimals = 2) |>
+  data_color(-Score, fn = \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-0.3, 0.3))(pmin(pmax(x, -0.3), 0.3))) |>
+  tab_source_note("Each control of the score's own illusion; for Factor i, of the three illusions.") |>
+  gt_style()
+```
+
+::: {.callout-note}
+**As of 2026-12-17**, the two studies do not contradict each other. They
+measured different things, and Psychoticism goes with one of them only.
+
+- **The 2023 scores measure the precision of the responses more than the
+  illusion.** They correlate −.66 to −.75 with the error rate where their
+  illusion helps (over all trials) and −.57 to −.74 with its JND, but .15,
+  −.09 and .10 with the model's sensitivity to it, and −.23, −.25 and .19
+  with its PSE. The seven lower-order scores account for 41% to 52% of each
+  (56% of Factor *i*). A participant who errs where the illusion makes the
+  answer easy, or who discriminates coarsely, makes errors that grow little
+  with the illusion's strength, and the 2023 models read that as a low
+  sensitivity.
+- **Their correlations with Psychoticism hold here, and go through that
+  precision.** Among the 241 participants of 2023 in the matrix, the scores
+  correlate with Psychoticism as published: Müller-Lyer −.22 (BF~10~ = 56),
+  Vertical-Horizontal −.19 (12.5), Factor *i* −.17 (5.9). With the congruent
+  error rate and the JND of the same illusion partialled out, −.09, −.04
+  and −.01 are left. The lower-order scores do not carry them (−.18, −.15,
+  −.12): the link is in the trials outside the linear subrange, which only
+  Validation showed. There, Psychoticism goes with more errors where the
+  Müller-Lyer illusion helps over all trials (.24, BF~10~ = 180), against .14
+  within the linear subrange, and not at all in PCS (−.04).
+- **The 2026 index measures the illusion's effect, and Psychoticism does not
+  go with it.** The error rate on incongruent trials is mostly the
+  illusion's effect (it correlates .60 to .91 with the model's sensitivity,
+  in `4_reliability.qmd`'s matrix). Pooled over the five studies, it has
+  evidence of no correlation with Psychoticism on Müller-Lyer and
+  Vertical-Horizontal (.01 and .02), as in PCS (.01 and −.03), and so do the
+  PSE of these two illusions and the model's sensitivity to
+  Vertical-Horizontal (−.01); for its sensitivity to Müller-Lyer, the
+  evidence is inconclusive (−.04, BF~10~ = 0.36).
+- **Pooled, Psychoticism goes with the precision of the responses**: a
+  coarser JND on all three illusions (.07, .08, .12) and a lower Encoding
+  Precision (−.12, and −.08 to −.16 in each of the four larger studies).
+  These links are weak, and the incongruent error rate carries little of
+  them, so the 2026 index could not show them.
+- **Ebbinghaus is the exception, the other way round.** Psychoticism goes
+  with more errors on incongruent Ebbinghaus trials (.08, BF~10~ = 60; .17
+  in Validation, .10 in Suggestibility, .03 in PCS), and in Validation with
+  the Ebbinghaus sensitivity and PSE (.18). That agrees with the positive
+  correlation PCS found, unregistered, with the IES on strong Ebbinghaus
+  illusions. If anything, Psychoticism goes with a stronger Ebbinghaus
+  illusion, not a weaker one.
+
+Neither study, then, shows that the illusions move the percepts of
+participants high in Psychoticism less. The 2023 correlations are a link
+with less precise, less attentive responding, which that study's illusion
+scores carried, and the 2026 null is the absence of a link with the
+illusions' effect.
+:::
+
+## Figure for the Paper
+
+A shorter matrix for the paper (`paper/figures/study2_correlates.png`): the
+dimension scores, each higher-order dimension above its lower-order ones, and
+two indices of the psychometric function on each illusion, the PSE and the
+JND (both defined below).
+
+Most empirical indices restate a dimension, and would add nothing to a figure
+of the dimensions. An index is taken as restated when a dimension score
+correlates with it above .5 in absolute value, or the lower-order scores
+together account for half of its variance or more (the R² of the index
+regressed on them; the higher-order scores are made from them). Only the
+three JNDs are not restated (R² = .36 to .46 from the lower-order scores).
+The PSEs are restated, by the Illusion Sensitivity score of their illusion, but are in the figure all the same (the user,
+2026-12-17). They are the usual behavioural measure of how much an illusion
+moves a participant, and the figure lets the reader compare them with the
+model's.
+
+```{r}
+# How much of each empirical index the dimension scores already carry: the
+# score it correlates with the most, and the share of its variance that the
+# lower-order scores account for together (the index rank-normalised, as in
+# the correlations)
+index_redundancy <- map_dfr(variables$indices$Variable, \(v) {
+  r <- cor(variables$data[[v]], variables$data[variables$scores], use = "pairwise.complete.obs")[1, ]
+  d <- na.omit(variables$data[c(v, variables$dimensions$Lower)])
+  tibble(Variable = v, Score = names(r)[which.max(abs(r))], r = unname(r[which.max(abs(r))]),
+         R2 = summary(lm(d[[1]] ~ as.matrix(d[-1])))$r.squared)
+}) |>
+  mutate(Not_Restated = abs(r) < 0.5 & R2 < 0.5)
+
+index_redundancy |>
+  arrange(desc(Not_Restated), R2) |>
+  gt() |>
+  tab_header(title = "The empirical indices and the dimension scores",
+             subtitle = "Bold: not restated, i.e. no score above |.5| and the scores account for less than half of the index") |>
+  cols_label(Variable = "Index", Score = "Most correlated score", R2 = "R² (lower-order scores)") |>
+  fmt_number(c(r, R2), decimals = 2) |>
+  data_color(R2, fn = scales::col_numeric(c("white", "#FFE0B2", "#E65100"), domain = c(0, 1))) |>
+  tab_style(cell_text(weight = "bold"), cells_body(rows = Not_Restated)) |>
+  cols_hide(Not_Restated) |>
+  gt_style()
+```
+
+Not restated (bold):
+`r paste(index_redundancy$Variable[index_redundancy$Not_Restated], collapse = ", ")`.
+The two criteria disagree on
+`r sum(xor(abs(index_redundancy$r) < 0.5, index_redundancy$R2 < 0.5))` of
+the `r nrow(index_redundancy)` indices.
+
+**The JND** (just-noticeable difference) is the participant's discrimination
+threshold on one illusion, read from their psychometric function
+(`4_reliability.qmd`, "Empirical Indices"). That function is a logistic
+regression of the participant's errors on the objective difference between
+the two targets and the signed strength of the illusion, over the trials of
+the linear subrange. With no illusion, the errors fall from 50% (chance) as
+the difference grows. The JND is how much the difference must grow from that
+point to reach 75% correct: log(3) divided by the slope of the difference. It
+is in the units of each illusion's difference.
+
+The PSE (point of subjective equality) comes from the same function, but
+measures something else: where the function lies, not how steep it is. It is
+the difference at which an incongruent illusion of medium strength brings the
+errors to 50%, i.e. the physical difference that the illusion cancels. The
+PSE measures how far the illusion moves the participant, and the Illusion
+Sensitivity scores restate it (above). The JND measures how precisely the
+participant tells the targets apart, whatever the illusion.
+
+- **A small JND is fine discrimination**: a small difference is enough to
+  tell the targets apart. A large one is coarse discrimination.
+- **A positive correlation** with a trait therefore means coarser
+  discrimination with more of the trait.
+
+The JND is left missing when the function cannot be fitted or is degenerate:
+fewer than five errors, a fit that fails, errors that do not fall as the
+difference grows, or a JND beyond the
+largest difference shown or below a tenth of the smallest. In the model, the
+accuracy it summarises depends on several parameters at once: the drift and
+how it grows with the difference, the boundary, and the lapses. No single
+dimension score restates it (above): Attentional Lapses comes closest
+(r = .41 to .46).
+
+The figure's correlations and Bayes factors are those of the matrix above,
+with the same three levels of evidence: bold, grey and faded. The FDR check is
+made over the figure's own correlations, as the paper shows these only.
+Neither index was chosen for its correlations with the traits. The colours
+stop at the next tenth above the
+largest correlation, and there is no legend: each tile has its value, and the
+caption explains the rest.
+
+```{r}
+#| fig-width: 7.2
+#| fig-height: 6.4
+
+# The rows: each higher-order dimension above its lower-order ones, then the
+# PSE and the JND of each illusion (the user, 2026-12-17), each index a group
+# of its own, named by the index and the illusion's shorthand, as the model
+# parameters and the dimensions are (the user, 2026-12-17), without the units
+illusion_codes <- c(MullerLyer = "ML", VerticalHorizontal = "VH", Ebbinghaus = "Ebb")
+paper_index_labels <- c("PSE (difference)", "JND (difference)")
+stopifnot(all(paper_index_labels %in% variables$index_labels))
+paper_indices <- variables$indices |>
+  filter(Index %in% paper_index_labels) |>
+  mutate(Group = n_distinct(variables$dimensions$Higher) + match(Index, paper_index_labels)) |>
+  arrange(Group) |>
+  transmute(Group, Variable, Label = paste0(sub(" \\(.*\\)$", "", Index), " (", illusion_codes[Illusion_Type], ")"),
+            Colour = NA_character_, Kind = "Index")
+paper_rows <- variables$dimensions |>
+  mutate(Group = match(Higher, unique(Higher))) |>
+  reframe(Variable = c(Higher[1], Lower), Colour = c(Higher_Colour[1], Lower_Colour),
+          Kind = c("Higher", rep("Lower", n())), .by = Group) |>
+  mutate(Label = Variable) |>
+  bind_rows(paper_indices) |>
+  # One unit per row, and half a unit between the groups
+  mutate(y = -(row_number() + 0.5 * (Group - 1)))
+
+# The columns: the IPIP-6, then the PID-5, a third of a column apart
+trait_x <- set_names(c(seq_along(ipip_dims), length(ipip_dims) + 0.35 + seq_along(pid_dims)), trait_vars)
+paper_columns <- tibble(Trait = trait_vars, x = unname(trait_x), Label = unname(trait_labels),
+                        Questionnaire = questionnaire_of(trait_vars))
+
+# The correlations and their evidence, from the matrix, with the FDR over the
+# figure's own correlations
+paper_correlations <- expand_grid(select(paper_rows, Variable, y), select(paper_columns, Trait, x)) |>
+  left_join(select(correlations, Variable, Trait, r, N, BF, Evidence, p), by = c("Variable", "Trait")) |>
+  mutate(p_fdr = p.adjust(p, method = "fdr"), Label = str_replace(format_r(r), "^-", "\u2212"))
+stopifnot(!anyNA(paper_correlations$BF))
+fill_limit <- ceiling(max(abs(paper_correlations$r)) * 10) / 10
+
+# The layout, in the units of the tiles: the labels of the rows on the left,
+# the traits' names above, rotated, the last ones running past the last column
+tile_ratio <- 0.62      # a tile's height over its width
+x_range <- c(-4.6, 12.7)
+y_top <- 4
+y_range <- c(min(paper_rows$y) - 0.6, y_top)
+
+paper_plot <- ggplot() +
+  geom_tile(data = paper_correlations, aes(x, y, fill = r), colour = "white", linewidth = 0.6) +
+  geom_text(data = paper_correlations,
+            aes(x, y, label = Label, fontface = if_else(Evidence == evidence_levels[1], "bold", "plain"),
+                colour = I(case_when(Evidence != evidence_levels[1] ~ evidence_text[as.character(Evidence)],
+                                     abs(r) / fill_limit > 0.6 ~ "white", .default = "black"))),
+            size = 2.6) +
+  # The dimensions' colours, as in the graph of the structure (4_reliability.qmd)
+  geom_tile(data = filter(paper_rows, !is.na(Colour)), aes(0.18, y, fill = I(Colour)), width = 0.22, height = 0.72) +
+  geom_text(data = paper_rows, aes(-0.05, y, label = Label,
+                                   fontface = case_match(Kind, "Higher" ~ "bold", "Index" ~ "italic", .default = "plain")),
+            hjust = 1, size = 2.9) +
+  # The traits, and their questionnaires above them
+  geom_text(data = paper_columns, aes(x - 0.2, -0.35, label = Label), angle = 45, hjust = 0, vjust = 0, size = 2.9) +
+  geom_text(data = summarise(paper_columns, x = mean(x), .by = Questionnaire),
+            aes(x, y_top - 0.3, label = Questionnaire), fontface = "bold", size = 3.2) +
+  geom_segment(data = summarise(paper_columns, from = min(x) - 0.4, to = max(x) + 0.4, .by = Questionnaire),
+               aes(from, y_top - 0.85, xend = to, yend = y_top - 0.85), linewidth = 0.3) +
+  scale_fill_gradient2(low = "#1565C0", mid = "white", high = "#C62828", limits = c(-fill_limit, fill_limit),
+                       oob = scales::squish) +
+  coord_fixed(ratio = tile_ratio, xlim = x_range, ylim = y_range, expand = FALSE, clip = "off") +
+  theme_void(base_size = 9) +
+  theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
+
+# The height that fits the layout at the paper's width, 7.2 inches
+paper_width <- 7.2
+paper_height <- (paper_width - 8 / 72.27) * tile_ratio * diff(y_range) / diff(x_range) + 8 / 72.27
+paper_dir <- if (dir.exists("../paper")) "../paper/figures/" else "paper/figures/"
+ggsave(paste0(paper_dir, "study2_correlates.png"), paper_plot, width = paper_width, height = paper_height,
+       dpi = 300, bg = "white", device = ragg::agg_png)
+paper_plot
+```
+
+For the caption: Pearson correlations over
+`r format(nrow(cor_data), big.mark = ",")` participants of
+`r n_distinct(cor_data$Study)` studies
+(`r min(paper_correlations$N)` to `r max(paper_correlations$N)` per
+correlation), every variable centred within study and every trait
+standardised within study, then each rank-normalised (rank-based inverse
+normal transformation). Of the `r nrow(paper_correlations)` correlations,
+`r sum(paper_correlations$Evidence == evidence_levels[1])` have evidence of a
+correlation (BF~10~ > `r bf_threshold`, bold) and
+`r sum(paper_correlations$Evidence == evidence_levels[3])` evidence of none
+(BF~01~ > `r bf_threshold`, faded), under a beta(√27, √27) prior on the
+correlation, stretched over −1 to 1 (BayesFactor's "medium.narrow"). The largest is
+`r sub("^(-?)0", "\\1", sprintf("%.2f", paper_correlations$r[which.max(abs(paper_correlations$r))]))`.
+For the readers of *p*-values: `r fdr_check(paper_correlations)`.

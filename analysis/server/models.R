@@ -584,6 +584,30 @@ igc_models <- list(
     formula = igc_formulas$lin_ddm5,
     linear = c(igc_linear_ranges$Ebbinghaus,
                list(transform_difference = "log1p", transform_strength = "identity"))
+  ),
+
+  # √difference with |strength| as it is, on Ebbinghaus (2026-12-16). The
+  # best variant there, √difference with √|strength|, predicts the trials far
+  # worse than the others (ELPD 1,746 below weber) and transforms both
+  # predictors, so it cannot say which one costs it. This one differs from it
+  # in the strength alone, and from weber and the untransformed model in the
+  # difference alone: √ against log1p against none. "sqrtd", for the
+  # difference, as lin_ddm5sqrt_mullerlyer is √|strength|. On
+  # Vertical-Horizontal the same coding is lin_ddm5best_verticalhorizontal, and
+  # with Müller-Lyer's below, every illusion has the three codings of the
+  # difference (none, √, log1p) with |strength| as it is.
+  lin_ddm5sqrtd_ebbinghaus = list(
+    illusion = "Ebbinghaus",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$Ebbinghaus,
+               list(transform_difference = "sqrt", transform_strength = "identity"))
+  ),
+
+  lin_ddm5sqrtd_mullerlyer = list(
+    illusion = "MullerLyer",
+    formula = igc_formulas$lin_ddm5,
+    linear = c(igc_linear_ranges$MullerLyer,
+               list(transform_difference = "sqrt", transform_strength = "identity"))
   )
 )
 

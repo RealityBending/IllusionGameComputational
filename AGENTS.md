@@ -136,17 +136,175 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   with difficulty. `performance::performance_dvour()` ranks them by
   reliability. Its "Empirical Indices" section computes behavioural indices
   per participant from the raw trials of the linear subrange (error rates,
-  median RTs, IES, illusion effects, PSE, JND). Its "Structure Analysis" takes
-  the model effects reliable on every illusion (D-vour > 0.5 on each) and the
-  indices, and draws one Spearman correlation matrix per illusion, centred
-  within study, all in one order so that the structures can be compared.
-  Its "Dimensions" section reduces the redundant variables (UVA) and finds
-  the dimensions of each illusion (EGA, with bootstrapped stability) and of
-  the illusions pooled. It fits that common structure as a CFA, per illusion
-  and across illusions (configural against metric invariance), and
-  correlates the per-illusion factor scores across illusions. The last two
-  need the same participants in every model, i.e. the full fits
-  (`analysis/server/AGENT.md` §6.18).
+  median RTs, IES, illusion effects, PSE, JND). Its "Structure Analysis"
+  (since 2026-12-17) takes the model effects reliable on every illusion
+  (D-vour > 1/3 on each, since 2026-12-10; 0.5 before), each effect on each
+  illusion as a variable of its own (`ML Drift: Baseline`, ...), over the
+  participants of all three full fits, centred within study and then
+  **rank-normalised** (rank-based inverse normal transformation, Φ⁻¹((rank −
+  ½) / n)), with **Pearson correlations everywhere** (the redundancy rule,
+  EGA, scores, matrix): the user's choice, 2026-12-17, after comparing it
+  with Spearman's ρ (used until then) and with Pearson's r on the raw values.
+  In four steps. First, **the redundant parameters are removed by their
+  correlation** (the user, 2026-12-17; a UVA with wTO > 0.5 until then): on
+  each illusion, a parameter that correlates above |.95| (`redundant_cutoff`)
+  with one already kept on that illusion is removed, the parameters being
+  taken in the order of `redundant_priority` (baseline, strength when
+  incongruent, PSE, strength when congruent, difficulty, the interactions),
+  so that the more interpretable of two copies is kept. It compares
+  parameters of the same illusion only: the same parameter on two illusions
+  comes from two fits, and its correlation is what a dimension across
+  illusions is made of. 26 of 36 variables remain. Do not go back to UVA or
+  lower a wTO cut-off: in this nearly singular matrix the wTO follows the
+  correlations poorly (pairs at r −.90 to −.99 had .22 to .48), it kept the
+  ML drift's baseline and difficulty (r = .99, wTO .46), which made an
+  ML-only dimension, 0.40 removes the strength when incongruent rather than
+  its mirror, and from 0.35 down the boundary of two illusions goes (wTO .32
+  to .37 between illusions). Then one hierarchical EGA
+  (`EGAnet::hierEGA()` through `bootEGA()`, for its stability) on the
+  parameters kept, drawn as one graph with the higher order above the lower
+  (plain `ggplot2`; since 2026-12-17 the lower-order dimensions are placed
+  by their links in the higher order, at the user's request: within each
+  higher-order dimension, in the order that puts the most strongly linked
+  next to each other, which also numbers them, and two neighbours closer the
+  stronger their partial correlation, so that the Ebbinghaus sensitivity
+  stands apart and Response Caution sits between the Müller-Lyer and
+  Vertical-Horizontal sensitivities; one family of colours per higher-order
+  dimension, one step of it per lower-order dimension; saved as
+  `paper/figures/study2_structure.png` since 2026-12-17, without a legend,
+  which the paper's caption replaces, and at the height its layout needs;
+  the line from a lower-order dimension's box to its parameters is as wide
+  as its loading on its higher-order dimension, on the scale of the edges,
+  and dashed when negative, the loadings being in a table of their own,
+  signed as the scores are turned);
+  the participants'
+  network scores on the lower- and higher-order dimensions; and one
+  matrix of every parameter of every illusion, the scores (bold) and the
+  empirical indices, mixed in the order of a hierarchical clustering of |r|,
+  its main clusters (the same tree cut at 1 − |r| = 0.7, at least three
+  variables) framed in the colour of the dimension whose score they hold. The
+  dimensions carry interpretative names (`dimension_names` in the qmd, keyed
+  by their automatic label, with the scores to turn around so that they rise
+  with their name, none at present; the user is still settling the names,
+  2026-12-17). A higher-order dimension's automatic label lists its
+  lower-order ones by their own labels ("H1 (L1 Drift (ML), L2 Boundary +
+  Starting Point, L3 Drift (VH))"), not by their numbers only, so that a
+  name cannot follow a number to another dimension. **Seven lower-order
+  dimensions and two higher-order ones since the change of the redundant
+  parameters** (2026-12-17): L1 Illusion Sensitivity (ML), L2 Response
+  Caution and L3 Illusion Sensitivity (VH) in H1 Careful Responding; L4
+  Attentional Lapses, L5 Sensorimotor Latency, L6 Evidence Fluctuation and
+  L7 Illusion Sensitivity (Ebb) in H2 Encoding Precision. Each illusion's
+  sensitivity is its drift: baseline, the strength's effects and the PSE.
+  Until then there were eight and three: the ML drift's baseline and
+  difficulty were "Perceptual Efficiency (ML)", a dimension of their own
+  (one variable twice), and made "Evidence Strength (ML)" with the ML
+  sensitivity; notes from before use those names and other numbers (L1 to
+  L8, H1 to H3, Encoding Precision being H3). The two higher-order names
+  were carried over by Claude, as their dimensions hold what they held, not
+  chosen anew by the user. **"Encoding Precision"** (the user, 2026-12-17):
+  "encoding" places it before the decision, where the long non-decision time
+  sits, its strongest part (loading 0.56, against -0.32 for Attentional
+  Lapses and -0.27 for the drift variability). The name does not say that
+  the time is long, so the text that defines it must. It was "Perceptual
+  Precision", which said nothing of the time, and before that "Slow,
+  Consistent Processing", too close to Careful Responding: it is slower but
+  hardly more cautious (r = .20 with Response Caution), with finer JND and
+  fewer lapses.
+  **The higher order is the fragile part, and should not be leaned on.**
+  Attentional Lapses and Illusion Sensitivity (Ebb) have no settled place in
+  it: the lapses are in Careful Responding under Spearman's ρ, the
+  Ebbinghaus sensitivity under Pearson's r on the raw values, and both are in
+  Encoding Precision with rank-normalised Pearson (their higher-order item
+  stability .89 and .74; the five others keep theirs under every choice, at
+  1.00). The lapses load on both (-.20, -.32), the Ebbinghaus sensitivity on
+  neither (|.04|). Louvain now ends in one partition in every run, but its
+  modularity is .15, and the higher order fits no better than the seven
+  dimensions alone (TEFI -27.74 against -27.70). Checked outside the script
+  (2026-12-17): the lower order is found again by walktrap and by an EFA
+  (adjusted Rand index .88 and .80) and by the hierarchical EGA of each of
+  the four larger studies alone (.73 to 1.00), while the higher order of
+  these studies moves the same two dimensions; what holds everywhere is ML
+  sensitivity with low caution, and NDT with low drift variability. A CFA is
+  of no use on these variables: their correlation matrix is nearly singular
+  (several are functions of the same random effects of one fit), which
+  ruins its fit indices whatever the model. `louvain_consensus =
+  "most_common"` (EGAnet's default, set explicitly; the user's choice,
+  2026-12-17) is kept; a live table in "Sensitivity to the Correlation"
+  shows Louvain's partitions. `4_reliability.qmd` replaces EGAnet's
+  `rescale_edges()` before `bootEGA()` (`assignInNamespace`): EGAnet 2.4.1's
+  plots fail on a network loading above 1 ("incorrect edge.size value"),
+  there is one here (Ebb drift's PSE, 1.07), and `bootEGA()` builds such a
+  plot even when none is drawn. It changes no estimate. The negative link
+  between NDT and drift variability is not a trade-off of the fits: it is
+  stronger between illusions, which are fitted separately (mean r -.19),
+  than within one (-.12). Its "Sensitivity to the Correlation" section reruns
+  the redundancy rule and the hierarchical EGA (no resamples) under
+  Spearman's ρ and raw Pearson, and saves their scores and the raw variables
+  (centred only) in `4_reliability_variables.rds` for `5_correlates.qmd`.
+  The indices stay out of the redundancy rule and the EGA. From that
+  matrix's per-illusion blocks, it also asks whether the structure is the
+  same on every illusion. Its last section, "EGA per Illusion", is all that
+  is left of the old per-illusion analysis (the CFA and the rest were
+  removed on 2026-12-17): an EGA of each illusion's parameters and indices,
+  after the same redundancy rule on that illusion (its parameters in the
+  order of priority, then its indices), with `bootEGA()` stability. These
+  analyses need the same participants in every
+  model, i.e. the full fits (`analysis/server/AGENT.md` §6.18).
+- **`5_correlates.qmd` (since 2026-12-17) does not load fits either.** It
+  correlates every variable of `4_reliability.qmd`'s correlation matrix (the
+  dimension scores, the model parameters and the empirical indices) with the
+  IPIP-6 and PID-5-BF traits. The correlations are Pearson's on
+  rank-normalised variables, as in `4_reliability.qmd` (since 2026-12-17;
+  Spearman's before): the traits are standardised within study, then
+  rank-normalised over the pooled participants. The evidence
+  is a Bayes factor (since 2026-12-17, the user's choice):
+  `BayesFactor::correlationBF` on the values, prior "medium.narrow"
+  (r = 1/√27), BF₁₀ > 3 for a correlation and BF₀₁ > 3 for none. The FDR is
+  kept only to show that every BF₁₀ > 3 is also FDR-significant. Its
+  "Sensitivity to the Correlation" section redoes every correlation under
+  Spearman's ρ (Bayes factor on the ranks) and raw Pearson, each with its own
+  dimension scores: 137 and 140 of the 154 BF₁₀ > 3 hold (of 825
+  correlations, since the seven lower-order and two higher-order dimensions
+  of 2026-12-17), one opposite
+  evidence each. For Spearman's ρ, do not use the `correlation` package's
+  Bayesian Spearman: it ranks with signs kept (`ranktransform(sign = TRUE)`),
+  which is not Spearman's ranking on these centred variables (ρ off by up to
+  .01). It reads
+  those variables from `analysis/4_reliability_variables.rds`, which
+  `4_reliability.qmd` writes straight after its matrix, so render that first.
+  The traits are read from the studies' own repositories, as `0_preprocessing.qmd`
+  reads the trials, and standardised within study. Five studies have them:
+  Validation (scores only, 0–100), Reliability (items already reversed),
+  International, Suggestibility and PCS. PCS stored its PID-5 answers as 0,
+  0.5, 1 and 2, which are recoded to 0–3. EEG has no questionnaire, and
+  Self-Association has neither of these two. Its "Figure for the Paper"
+  (`paper/figures/study2_correlates.png`, since 2026-12-17; not yet in the
+  manuscript) keeps the dimension scores, and the PSE and the JND of each
+  illusion (the user, 2026-12-17), with the matrix's Bayes factors and the
+  FDR check over its own correlations. Only the three JNDs are not
+  restated by the scores (no score above |.5|, and R² = .36 to .46 from the
+  lower-order scores).
+  The PSEs are restated by the Illusion Sensitivity scores but are kept as
+  the usual behavioural measure of the illusion's effect. Its figure names
+  the indices by the illusions' shorthands (PSE (ML), ...), as the
+  parameters and the dimensions are (the user, 2026-12-17). Its section
+  **"Psychoticism: The Published Studies Reconciled"** (2026-12-17) explains
+  why Makowski et al. (2023) found Psychoticism negatively related to
+  illusion sensitivity and Makowski et al. (2026, PCS) did not. It reads the
+  2023 scores from that study's data file (`raw$Validation`: `MullerLyer`,
+  `VerticalHorizontal`, `Ebbinghaus`, `i`; 241 of its 250 participants are
+  in the matrix), and the congruent and incongruent error rates over the
+  linear subrange and over all trials, which `4_reliability.qmd` saves in
+  the rds (`error_rates`, not in the matrix). The answer: the 2023 scores
+  (random slopes of errors on incongruent strength) measure the precision
+  of the responses (r −.66 to −.75 with the congruent error rate, −.57 to
+  −.74 with the JND, .15/−.09/.10 with the model's sensitivity), and their
+  Psychoticism correlations (reproduced: ML −.22, VH −.19, Factor i −.17)
+  vanish once those two are partialled out; the 2026 index (incongruent
+  error rate) is the illusion's effect, which Psychoticism does not go with
+  on ML and VH; Psychoticism goes with coarser JND and lower Encoding
+  Precision; Ebbinghaus is the exception, positive (more illusion errors).
 - **Never run brms post-processing on a cluster fit with the laptop's brms.**
   The fits are brms 2.21.0, and the laptop's 2.23.1 rebuilds their smooth
   bases with the wrong signs. `log_lik()`, `loo()`, `posterior_*()`,

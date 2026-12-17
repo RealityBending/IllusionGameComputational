@@ -53,8 +53,10 @@ data_path <- if (dir.exists("../data")) "../data/" else "data/"
 # Vertical-Horizontal. The test of 2026-11-24, with the gap, is in
 # test_lin_ddm5_20261124_nutpie/ (6.14). The Ebbinghaus test was cancelled, so
 # Ebbinghaus has only its full fit (11851452). Müller-Lyer's full fit is Ana's
-# (asf25, 11853157), its prediction file sent by MyAirBridge on 2026-11-30. An
-# illusion with no file yet is left out.
+# (asf25, 11853157), its prediction file sent by MyAirBridge on 2026-11-30.
+# Vertical-Horizontal's is dmm56's (11865178, predicted 2026-12-06 as
+# 11900146), so since 2026-12-10 all three are full fits and the tests are
+# only a fallback. An illusion with no file yet is left out.
 stanli_path <- if (dir.exists("models_stanli")) "models_stanli/" else "analysis/models_stanli/"
 linear_files <- c(
   MullerLyer = "lin_ddm5_mullerlyer_MullerLyer.rds",
@@ -66,8 +68,35 @@ linear_files <- c(
     if (file.exists(full)) full else paste0(path, "test_lin_ddm5_20261125_nutpie/predictions/", f)
   })
 
+# The transformed codings of the same model (the variants of "Transformations
+# of Difficulty and Strength" below, `lin_ddm5<variant>_<illusion>` in
+# server/models.R), full fits only, by illusion and then by coding. √|S| on
+# Müller-Lyer (`lin_ddm5sqrt`, 11866770, its shard 4 refitted as 11911484,
+# predicted 2026-12-10 as 11944867) was fitted first, against the V at zero
+# strength of the untransformed model; the best and the Weber's-law variants
+# of each illusion follow, then √Difference with |S| (`lin_ddm5sqrtd`, submitted
+# 2026-12-16) on Ebbinghaus (12250132), which separates the two
+# transformations of its best variant, and on Müller-Lyer (12250140). It is
+# Vertical-Horizontal's best variant already, so with them the three codings
+# of the difference with |S| are compared on every illusion. A variant whose
+# file is not there yet is left out.
+# What each one transforms is read from its file ($meta$linear).
 illusions <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal",
                Ebbinghaus = "Ebbinghaus")
+variant_files <- imap(illusions, \(label, ill) {
+  f <- set_names(paste0(stanli_path, "predictions/lin_ddm5", c("sqrt", "best", "weber", "sqrtd"), "_",
+                        tolower(ill), "_", ill, ".rds"),
+                 c("sqrt", "best", "weber", "sqrtd"))
+  f[file.exists(f)]
+})
+
+# The coding retained on every illusion, Weber's law with |S| (the user's
+# choice, 2026-12-16, after "The Codings Compared"): the linear model of the
+# figure of the approximation and of the paper, and the one 4_reliability.qmd
+# reads.
+retained_files <- imap_chr(illusions, \(label, ill) {
+  paste0(stanli_path, "predictions/lin_ddm5weber_", tolower(ill), "_", ill, ".rds")
+})
 
 # The trials, as fit_model.R reads them (it takes them from GitHub, which is
 # the same files)
@@ -902,10 +931,186 @@ signed coding with a V-shaped term in absolute strength added.
 
 ## Convergence
 
-<!-- TODO: once the linear models are fitted (a 50-participant test of the
-Müller-Lyer model first), their convergence, as in 2_modelcomparison.qmd. -->
+The full fits of the linear models, untransformed and transformed, with the
+grades of `2_modelcomparison.qmd`: "population" is the population-level
+coefficients and the SDs of the group-level effects, and the participant
+offsets count only in the "all" columns. The verdict is the worst of the
+coloured cells. Every fit is 8 chains of 1,000 draws after 1,000 of warmup
+(stanli NUTS, `server/AGENT.md` §6.19). A chain that sat apart from the
+others was refitted before its model was combined (shard 4 of √|S| on
+Müller-Lyer, and shard 1 of Müller-Lyer's best coding, whose second chain
+took steps about half the others' and diverged on a fifth of its
+iterations), so none of these mixes in a stray mode.
 
-To come, once the models are fitted.
+| | satisfactory | acceptable | poor |
+|---|---|---|---|
+| R-hat (population, and lp__) | ≤ 1.01 | ≤ 1.05 (lp__: ≤ 1.1) | above |
+| Bulk ESS (population, minimum) | ≥ 400 | ≥ 100 | below |
+| Divergent transitions | none | under 1% | 1% or more |
+
+```{r}
+# Every full fit of a linear model: the untransformed one of each illusion,
+# then its transformed variants. A 50-participant test (the fallback of
+# linear_files) is not one, and is left out.
+coding_label <- function(linear) {
+  d <- c(identity = "Difference", sqrt = "√Difference", log = "log(Difference)",
+         log1p = "log(1 + Difference)")[linear$transform_difference]
+  s <- c(identity = "|Strength|", sqrt = "√|Strength|")[linear$transform_strength]
+  paste0(d, ", ", s)
+}
+linear_fits <- imap(illusions, \(label, ill) {
+  files <- c(untransformed = unname(linear_files[ill]), variant_files[[ill]])
+  files <- files[file.exists(files) & startsWith(files, stanli_path)]
+  map(files, readRDS)
+}) |>
+  compact()
+
+fit_table <- imap_dfr(linear_fits, \(fits, ill) imap_dfr(fits, \(p, variant) {
+  conv <- p$convergence
+  data.frame(Illusion = illusions[[ill]], Variant = variant, Coding = coding_label(p$meta$linear),
+             Model = sub(paste0("_", ill, "$"), "", p$meta$name),
+             Rhat_pop = conv$rhat_pop_max, Rhat_all = conv$rhat_all_max,
+             Above101 = conv$n_rhat_101_all / conv$n_params, Rhat_lp = conv$rhat_lp,
+             ESS = conv$ess_bulk_pop_min, Divergent = conv$divergent, Divergent_pct = conv$divergent_pct,
+             Treedepth = conv$treedepth_hit_pct, Worst = conv$rhat_pop_worst)
+}))
+
+grade <- \(x, ok, warn) ifelse(x <= ok, 1L, ifelse(x <= warn, 2L, 3L))
+grades <- fit_table |>
+  mutate(G_rhat = grade(Rhat_pop, 1.01, 1.05),
+         G_lp = grade(Rhat_lp, 1.01, 1.1),
+         G_ess = grade(-ESS, -400, -100),
+         G_div = ifelse(Divergent == 0, 1L, ifelse(Divergent_pct < 1, 2L, 3L)),
+         Verdict = c("Satisfactory", "Acceptable", "Poor")[pmax(G_rhat, G_lp, G_ess, G_div)])
+grade_colours <- c("#C8E6C9", "#FFE082", "#EF9A9A")
+colour_grade <- function(tab, column, g) {
+  for (k in 1:3) {
+    rows <- which(g == k)
+    if (length(rows)) tab <- tab_style(tab, cell_fill(grade_colours[k]),
+                                       cells_body(columns = {{ column }}, rows = rows))
+  }
+  tab
+}
+
+grades |>
+  mutate(Divergent = sprintf("%d (%.2f%%)", as.integer(Divergent), Divergent_pct)) |>
+  select(Illusion, Model, Coding, Rhat_pop, Worst, Rhat_all, Above101, Rhat_lp, ESS, Divergent, Treedepth,
+         Verdict) |>
+  gt(groupname_col = "Illusion") |>
+  tab_header(title = "Convergence of the linear models",
+             subtitle = "Full fits: 8 chains x 1,000 draws") |>
+  cols_label(Rhat_pop = "R-hat, population (max)", Worst = "where", Rhat_all = "R-hat, all (max)",
+             Above101 = "All above 1.01", Rhat_lp = "R-hat, lp__", ESS = "Bulk ESS, population (min)",
+             Treedepth = "At max treedepth") |>
+  fmt_number(c(Rhat_pop, Rhat_all, Rhat_lp), decimals = 3) |>
+  fmt_number(ESS, decimals = 0) |>
+  fmt_percent(Above101, decimals = 1) |>
+  fmt_number(Treedepth, decimals = 0, pattern = "{x}%") |>
+  colour_grade(Rhat_pop, grades$G_rhat) |>
+  colour_grade(Rhat_lp, grades$G_lp) |>
+  colour_grade(ESS, grades$G_ess) |>
+  colour_grade(Divergent, grades$G_div) |>
+  colour_grade(Verdict, pmax(grades$G_rhat, grades$G_lp, grades$G_ess, grades$G_div)) |>
+  tab_style(cell_text(size = px(11)), cells_body(columns = Worst)) |>
+  gt_style()
+```
+
+In every fit the 8 chains sit in one mode: their mean lp__ lie within 39 to
+74 of each other, for a within-chain SD of about 240, and R-hat of lp__ is at
+most 1.013. Six of the ten fits are graded poor: R-hat above 1.05 for the
+participants' SD of one slope, and, in all but Müller-Lyer's Weber's-law
+coding, a minimum population bulk ESS under 100.
+
+- Vertical-Horizontal's untransformed fit (2026-12-10): R-hat 1.09 for the
+  SD of the starting point's difficulty × strength slope, and a bulk ESS of
+  61, with 11 of its 80 population parameters above 1.01.
+- Vertical-Horizontal's best coding (2026-12-15): R-hat 1.09 for the SD of
+  the drift's difficulty × strength slope, and a bulk ESS of 67, with 4
+  above 1.01.
+- Vertical-Horizontal's Weber's-law coding (2026-12-16): R-hat 1.07 for the
+  same SD as the untransformed fit's, and a bulk ESS of 70, with 10 above
+  1.01.
+- Müller-Lyer's best coding (2026-12-12): R-hat 1.08 for the SD of the drift
+  variability's strength slope, and a bulk ESS of 75, with 11 above 1.01.
+- Müller-Lyer's Weber's-law coding (2026-12-16), only just: R-hat 1.058 for
+  the SD of the drift variability's difficulty × strength slope, with 6 above
+  1.01. Its bulk ESS is 112.
+- Ebbinghaus's Weber's-law coding (2026-12-12), only just: R-hat 1.055 for
+  the SD of the drift's difficulty × strength slope, and a bulk ESS of 96,
+  with 18 above 1.01.
+
+Their population-level curves are read below like the others', but those
+SDs, and the participants' slopes they govern, mix slowly.
+
+## The Codings Compared
+
+The transformed variants are the same model on the same trials, so their
+expected log predictive densities (ELPD, PSIS-LOO, computed by
+`./hpc combine` and stored in the prediction files) compare directly with
+the untransformed model's, illusion by illusion. A difference smaller than
+about twice its standard error does not separate two codings. The PSIS
+estimate is unreliable for the rows whose Pareto k is above 0.7 (the last
+column), so a small difference is not to be read as a ranking either way.
+
+```{r}
+# loo_compare() within each illusion that has more than one coding fitted:
+# the best first, each other's difference from it
+elpd_table <- imap_dfr(linear_fits, \(fits, ill) {
+  loos <- map(fits, "loo")
+  base <- imap_dfr(fits, \(p, variant) data.frame(
+    Variant = variant, Coding = coding_label(p$meta$linear), ELPD = p$loo$estimates["elpd_loo", 1],
+    SE = p$loo$estimates["elpd_loo", 2], p_loo = p$loo$estimates["p_loo", 1],
+    Pareto = mean(p$loo$diagnostics$pareto_k > 0.7)))
+  if (length(loos) > 1) {
+    # The models are named in a `model` column in recent versions of loo, and
+    # by the row names before
+    cmp <- loo::loo_compare(loos)
+    cmp_names <- if (is.data.frame(cmp) && "model" %in% names(cmp)) cmp$model else rownames(cmp)
+    base <- left_join(base, data.frame(Variant = cmp_names, Diff = cmp[, "elpd_diff"],
+                                       Diff_SE = cmp[, "se_diff"]), by = "Variant")
+  } else {
+    base <- mutate(base, Diff = NA_real_, Diff_SE = NA_real_)
+  }
+  mutate(base, Illusion = illusions[[ill]]) |>
+    arrange(desc(ELPD))
+})
+
+elpd_table |>
+  select(Illusion, Coding, ELPD, SE, Diff, Diff_SE, p_loo, Pareto) |>
+  gt(groupname_col = "Illusion") |>
+  tab_header(title = "The codings compared",
+             subtitle = "PSIS-LOO; the difference is from the best coding of the illusion") |>
+  cols_label(ELPD = "Estimate", SE = "SE", Diff = "Difference", Diff_SE = "SE",
+             p_loo = "p_loo", Pareto = "Pareto k > 0.7") |>
+  tab_spanner("ELPD", c(ELPD, SE), id = "span_elpd") |>
+  tab_spanner("From the best", c(Diff, Diff_SE), id = "span_diff") |>
+  fmt_number(c(ELPD, SE, Diff, Diff_SE, p_loo), decimals = 1) |>
+  fmt_percent(Pareto, decimals = 1) |>
+  sub_missing(missing_text = "") |>
+  tab_source_note("An illusion with one coding fitted has no difference yet.") |>
+  gt_style()
+```
+
+The Weber's-law coding, log(1 + Difference) with |Strength|, predicts the
+trials best on all three illusions, and is ahead of the untransformed model
+by a clear margin on each: 219 on Müller-Lyer (SE 16), 127 on
+Vertical-Horizontal (SE 19) and 309 on Ebbinghaus (SE 18). It is the coding
+retained, the same on every illusion (2026-12-16).
+
+The codings chosen above because they approximated DDM-5's surfaces best do
+not predict the trials best on any illusion.
+
+- On Müller-Lyer, log(1 + Difference) with √|Strength| is 190 behind the
+  Weber's-law coding, about twice the SE of that difference (93), and level
+  with the untransformed model (29 ahead, SE 94). √|S| alone is last, 341
+  behind (SE 94).
+- On Vertical-Horizontal, √Difference with |Strength| is 135 behind (SE 36),
+  and level with the untransformed model (8 behind, SE 42). Its gap to the
+  Weber's-law coding rests on the rows with a poor Pareto k, though: without
+  the rows above 0.7 in either fit, it is 25 (SE 28). The gap between the
+  Weber's-law coding and the untransformed model does not (158, SE 9).
+- On Ebbinghaus, √Difference with √|Strength| is 1,746 behind (SE 69), and
+  far behind the untransformed model too.
 
 ## The Linear Approximation
 
@@ -917,9 +1122,9 @@ are population-level predictions at the same points (`compute_curves()` in
 `server/predictions.R`), the linear model's at the centre of each study's ISI
 window. With strength coded as its absolute value and its side, the linear
 model's curves are two half-lines, one per side, which meet at zero strength.
-Ebbinghaus and Müller-Lyer are their full fits, on every participant
-(`server/AGENT.md` §6.19). Vertical-Horizontal is still the test on 50
-participants (§6.15), until its full fit comes in.
+All three are the full fits of the coding retained, log(1 + Difference) with
+|Strength| (`server/AGENT.md` §6.19; the untransformed models' until
+2026-12-16).
 
 Each illusion is drawn over its reliable predictor space: DDM-5 over all of
 it, and a linear model over the range it was fitted on, so that a model fitted
@@ -942,8 +1147,8 @@ gam_curves <- imap_dfr(illusions, \(label, ill) {
     mutate(Effect = NA_real_)
 })
 
-linear_files <- linear_files[file.exists(linear_files)]
-linear_curves <- imap_dfr(linear_files, \(file, ill) {
+retained_files <- retained_files[file.exists(retained_files)]
+linear_curves <- imap_dfr(retained_files, \(file, ill) {
   p <- readRDS(file)
   if (!identical(p$meta$version, igc_predictions_version)) {
     stop(file, " is format ", p$meta$version, " and this script reads ", igc_predictions_version,
@@ -953,8 +1158,8 @@ linear_curves <- imap_dfr(linear_files, \(file, ill) {
   # (restore_linear_units())
   mutate(p$curves, Illusion_Type = ill)
 })
-if (length(linear_files) < length(illusions)) {
-  message("No linear model yet for: ", paste(setdiff(names(illusions), names(linear_files)), collapse = ", "))
+if (length(retained_files) < length(illusions)) {
+  message("No linear model yet for: ", paste(setdiff(names(illusions), names(retained_files)), collapse = ", "))
 }
 
 approx_curves <- bind_rows(gam_curves, linear_curves) |>
@@ -1002,6 +1207,9 @@ plot_approximation <- function(curves) {
            # One line per level for the GAM, per level and side for the
            # linear model
            Line = paste(Type, round(Illusion_Difference, 5), sign(coalesce(Effect, 0))))
+  # A column per illusion, or, when the curves name their own columns (the
+  # codings compared below), one per column, in the order given
+  if ("Column" %in% names(d)) d$Illusion <- factor(d$Column, levels = unique(curves$Column))
 
   # Reference lines: no drift, and a starting point half-way. Dotted, where
   # plot_retained() has them dashed, which here are the linear models.
@@ -1085,6 +1293,88 @@ plot_approximation <- function(curves) {
 plot_approximation(approx_curves)
 ```
 
+### The Transformed Codings
+
+The same figure for each illusion that has a transformed variant fitted: the
+untransformed model on the left, then each variant, over the same DDM-5
+curves. A transformation bends the linear model's half-lines in raw units,
+which is what it is for: √|S| makes them steeper near zero strength and
+flatter towards the edges, and a transformed difference spaces the levels
+of difficulty unevenly.
+
+```{r}
+# Per illusion with a variant: DDM-5's curves repeated in every column, and
+# each coding's linear curves in its own column
+variant_curves <- imap_dfr(linear_fits, \(fits, ill) {
+  if (length(fits) < 2) return(NULL)
+  columns <- map_chr(fits, \(p) paste0(illusions[[ill]], "\n", sub(", ", ",\n", coding_label(p$meta$linear))))
+  gam <- filter(gam_curves, Illusion_Type == ill)
+  imap_dfr(fits, \(p, variant) bind_rows(
+    mutate(gam, Column = columns[[variant]]),
+    mutate(p$curves, Illusion_Type = ill, Column = columns[[variant]])
+  ))
+})
+```
+
+```{r}
+#| fig-width: 7.2
+#| fig-height: 8.5
+#| warning: false
+
+# One figure per illusion, in the order of the illusions, so that each
+# coding's name fits above its column
+if (nrow(variant_curves) > 0) {
+  for (ill in intersect(names(illusions), variant_curves$Illusion_Type)) {
+    variant_curves |>
+      filter(Illusion_Type == ill, Parameter %in% names(approx_labels)) |>
+      select(Illusion_Type, Column, Type, Illusion_Difference, Illusion_Strength, Effect, Parameter, Predicted) |>
+      plot_approximation() |>
+      print()
+  }
+}
+```
+
+√|S| on Müller-Lyer (2026-12-10) removes the V at zero strength of the
+untransformed model: at the hard levels, its drift variability and boundary
+run through zero without a dip, as DDM-5's do. It replaces it with a cusp.
+The square root is infinitely steep at zero, so every curve turns sharply
+within the first few units of strength on either side, where DDM-5 is
+smooth. The cusp is largest in the easy levels' drift, drift variability
+and boundary, and in the hard levels' non-decision time, and it shows in
+the hardest levels' error rate and median RT. On the congruent side, the
+hard levels' drift variability and boundary now fall short of DDM-5's at
+the edge, where the untransformed model's overshoot.
+
+Müller-Lyer's best coding, log(1 + Difference) with √|S| (2026-12-12),
+draws much the same curves as √|S| alone. It has the same cusp, a little
+smaller in the easy levels' drift and drift variability. It predicts the
+trials as well as the untransformed model, and better than √|S| alone (see
+"The Codings Compared"). The Weber's-law coding, log(1 + Difference) with
+|S| (2026-12-16), has no cusp. It keeps the untransformed model's V at zero
+strength in the hard levels' drift variability and boundary, and its curves
+are close to the untransformed model's throughout. It predicts the trials
+best.
+
+On Vertical-Horizontal, no coding transforms strength, so none has a cusp,
+and the three draw similar curves. √Difference (2026-12-15) brings the
+levels closer together: its easy levels' drift, drift variability and
+boundary overshoot DDM-5's less at the congruent edge, but the easy levels'
+drift variability falls below DDM-5's on the incongruent side, and the
+hardest level's error rate runs above DDM-5's at moderate strengths. The
+Weber's-law coding (2026-12-16) lies between the other two, closer to the
+untransformed model, and predicts the trials best.
+
+On Ebbinghaus, the best coding by R², √Difference with √|S|, has a cusp on
+every level. At zero strength, every level's drift variability peaks, and
+the easy levels' boundary with it, where DDM-5's curves run smoothly through.
+The hard levels' non-decision time peaks there too. On the congruent side,
+its drift variability stays well under DDM-5's. Its starting point sits flat
+at about 0.3, where DDM-5's falls to 0.2 at the congruent end. Of the three
+codings, it predicts the trials worst by far. The Weber's-law coding,
+log(1 + Difference) with |S|, keeps the untransformed model's straight
+half-lines, with no cusp, and its curves are close to the untransformed
+model's. It predicts the trials best.
+
 ## The Effect of the Interval Before the Stimulus
 
 What the linear models make of the ISI (see "The Interval Before the
@@ -1103,16 +1393,14 @@ starting point runs from 0 at the error boundary to 1 at the correct one.
 
 The predictions are made on the cluster (`compute_isi_curves()` in
 `server/predictions.R`) and stored in the linear models' prediction files,
-since 2026-11-25. The Ebbinghaus and Müller-Lyer models' are from their full
-fits (`server/AGENT.md` §6.19). The Vertical-Horizontal one is still from the
-50-participant test (§6.15), whose studies are those its 50 participants come
-from: the study intercepts of the studies with few of them rest on little.
+since 2026-11-25. All three are from the untransformed models' full fits
+(`server/AGENT.md` §6.19).
 
 ```{r}
 # The ISI predictions of the linear models that have them, with the ISI in
 # seconds: the centre of its study's window (isi_windows, computed as
 # fit_model.R does) + 0.25 x the coded ISI
-isi <- imap(linear_files, \(file, ill) readRDS(file)$isi)
+isi <- imap(linear_files[file.exists(linear_files)], \(file, ill) readRDS(file)$isi)
 if (any(vapply(isi, is.null, logical(1)))) {
   message("No ISI predictions (re-run `./hpc predict`) for: ",
           paste(names(isi)[vapply(isi, is.null, logical(1))], collapse = ", "))
@@ -1184,6 +1472,16 @@ Ebbinghaus model agrees, except for a slightly weaker drift and a starting
 point slightly closer to the correct boundary at the end of the window. The
 error-rate panels at the middle and easiest stimuli are simulation noise
 around rates of 0.4% and 0.1%.
+
+The Vertical-Horizontal full fit (2026-12-10) has the same pattern. The
+median RT of correct responses falls by about 35 to 70 ms over the window,
+more at the hardest stimulus, and levels off towards its end. Here too it
+does so through a non-decision time about 30 ms shorter by the end of the
+window (the steepest of the three illusions) and a boundary narrowest
+about two thirds of the way through. The drift variability falls and the
+outlier proportion rises, as on the other two. The starting point and the
+error rate are flat. The drift has only a quadratic term whose interval
+excludes zero: a shallow dip of about 0.05 in the middle of the window.
 
 The coefficients themselves, on each parameter's link scale, per unit of the
 coded ISI (0.25 s, half the window): the linear and the quadratic
@@ -1259,10 +1557,10 @@ save_figure <- function(plot, name, width, height) {
 
 DDM-5 (Study 1) and the linear models over it (Study 2), the figure that links
 the two studies. In the manuscript in the place of Study 1's figure of DDM-5
-(`study1_ddm5.png`, deleted 2026-11-25), as `@fig-study1-ddm5`. Its
-Ebbinghaus and Müller-Lyer linear curves are the full fits (since
-2026-11-30), and its Vertical-Horizontal ones still the 50-participant test:
-re-render this, then the manuscript, when that fit comes in.
+(`study1_ddm5.png`, deleted 2026-11-25), as `@fig-study1-ddm5`. Its linear
+curves are the full fits of the coding retained, log(1 + Difference) with
+|Strength|, on all three illusions (since 2026-12-16; the untransformed
+models' before).
 
 ```{r}
 #| fig-width: 7.2
