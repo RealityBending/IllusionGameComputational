@@ -1225,7 +1225,11 @@ full formula is then reported in the paper as a finding in its own right
      single out `sigmabias`. What separates them: with `dec(Error)`
      (accuracy coding), a pre-stimulus `bias` would average 0.5, so a
      stimulus effect on it is early stimulus-driven processing (e.g. an
-     automatic pull of the illusion), and that is directional. `sigmabias` in
+     automatic pull of the illusion), and that is directional. (2026-12-29:
+     DDM-5's start does not move as a pull would. It runs against the drift,
+     and makes up for the drift variability, which would otherwise make the
+     errors of congruent trials far too slow:
+     `2_modelcomparison.qmd`, "Reading the Comparison".) `sigmabias` in
      the race models is a symmetric range shared by both accumulators, with
      no direction. Their directional early pull lives in `mu` vs `driftone`.
      Its DDM counterpart is start-point *variability*, fixed at 0 in DDM-4 and
@@ -4533,6 +4537,145 @@ first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
     now inconclusive (−.04, BF₁₀ 0.36) rather than evidence of none. In the
     Psychoticism section, the 2023 scores correlate .15/−.09/.10 with the
     model's sensitivity, and the 2026 index .60-.91.
+- **Names, and "Does the Illusion Game measure illusion sensitivity?"
+  (2026-12-17, after the entry above, whose names it replaces).** The user
+  asked whether the names fit, whether illusion sensitivity can be told from
+  caution and response style, and whether it is shared by the illusions.
+  - *Renamed*: L1 "Illusion Sensitivity (ML)" to **"Evidence Strength
+    (ML)"** (its score: r −.87 with the ML drift baseline, .60 with the
+    empirical PSE), H2 "Encoding Precision" to **"Attentive Responding"**
+    (.70 with the 5th percentile of RT, −.59 with the share of responses
+    under 300 ms, .44 with the median RT; three RT statistics account for
+    70% of it). L4 "Attentional Lapses" to **"Response Lapses"** (the
+    user, who turned down "Fast Guessing": responses under 300 ms are faster
+    than the NDT, so they are not guesses; and the score does not say why a
+    participant lapses, premature responses being as well impulsive as
+    inattentive; they are at chance, 49% errors, 0.44% of trials, none in
+    73% of participants; the score still goes with easy-trial errors and
+    the JND once they are partialled out, .24 and .30). Kept: "Careful
+    Responding" (r .91 with Response Caution), and the others. Entries
+    above this one say "Attentional Lapses" for the same dimension.
+  - *Two sections added to `4_reliability.qmd`*: "The Dimensions and the
+    Response Times" (the scores against the fastest responses, the share
+    under 300 ms, the median and the slowest, from `trials_all`), and "Does
+    the Illusion Game Measure Illusion Sensitivity?" (per illusion, the
+    drift's PSE, the raw strength slope and the drift's score against the
+    baseline, the empirical PSE, the general parameters of the same and of
+    the other illusions; then each measure with itself between illusions,
+    corrected by D-vour, with the general parameters partialled out, and
+    its range over the studies of 90 or more).
+  - *Findings*: the drift's PSE is the sensitivity (D-vour .83-.91; r
+    .87-.92 with the empirical PSE; 17%, 18%, 2% from the general
+    parameters, 14%, 12%, 2% from those of the other illusions' fits). It
+    is illusion-specific (.22, .05, .00 between illusions; .12 for ML-VH
+    once the general parameters are partialled out). The raw strength slope
+    is confounded with the drift's gain on ML (−.79 with the baseline).
+  - *`5_correlates.qmd`*: its "model's sensitivity" is now the drift's PSE
+    on each illusion (`sensitivity_of`), not the drift's score. The 2023
+    scores correlate −.18/−.25/.07 with it, the 2026 index .92-.93, and
+    Psychoticism has evidence of no correlation with it on ML and VH (.02).
+  - *Paper*: a commented draft of the point, with notes for the Discussion,
+    is in `paper/manuscript.qmd` under Study 2 (its Results are not written
+    yet). Its numbers are those of the new section.
+- **The √D fits (`lin_ddm5sqrtd_*`), 2026-12-18 ~09:00 UTC: 6 of 8 shards
+  done**, exit 0, all saved (~1.1 GB each). Ebb 1-3 (12-17 18:48-23:48,
+  rtx-00): R̂ 1.33 / 1.24 / 1.54, divergent 0.1-0.3%, accept 0.91-0.93,
+  treedepth 9.00, step 0.0074-0.0081. ML 1, 2, 4 (12-17 20:29 to 12-18
+  00:34): R̂ 1.20 / 1.17 / 1.41, divergent 0.1-0.2%, step 0.0085-0.0088.
+  Still running at 46 h: Ebb 4 (rtx-00; chain 1 at 1700, chain 2 at 1900 of
+  2000: the chain 2 that lagged in warmup on 12-17 has caught up) and ML 3
+  (rtx-01; chain 1 done, chain 2 at 1700), ~8 h to go.
+- **Their combine and predict queued behind the fits** (the user,
+  2026-12-18 ~09:15 UTC), the same way as `weber`'s: one connection, the
+  commands generated offline by a copy of `./hpc`, 0.31.0 library and
+  runtime. Checked first: all 16 cluster scripts match the repo, the 0.31.0
+  library and runtime present, no combined or prediction file, no combine or
+  predict of these models queued, both arrays still running, scratch
+  writable. Ebbinghaus: combine **12408135** (`general`, 320G,
+  `afterok:12250132`), predict **12408136** (`--mem=512G`,
+  `afterok:12408135`). Müller-Lyer: combine **12408137**
+  (`afterok:12250140`), predict **12408138** (`afterok:12408137`). **When
+  done**: check that the 8 chains agree (Ebb 4's and ML 3's REPORTs too) and
+  that each predict's `.err` lists all 8 parts, pull both, and re-render
+  `3_linearmodels.qmd` (both are in its `variant_files`). If a shard fails,
+  its combine never starts (`DependencyNeverSatisfied`): cancel that pair and
+  resubmit after the refit. If loo hits `general`'s 8 h wall (`best` ML's
+  took 263 min), the predict never starts: resubmit both, the combine on
+  `long` with a longer `--time`.
+- **The √D fits done, combined, predicted, pulled (2026-12-19).** Ebb 4
+  finished 12-18 15:00 (R̂ 1.24, treedepth 9.50, div 0.2%), ML 3 14:36
+  (R̂ 1.21, treedepth 9.50, step 0.0048). Combines 12408135/7 (46-49 min,
+  loo 43-46 min), predicts 12408136/8 (9-11 min, all 8 parts in the
+  `.err`), status 0. The 8 chains of each agree (lp__ range 53 for Ebb, 46
+  for ML, at SD ~230), but one chain of each hit max treedepth on nearly
+  every iteration: **ML shard 3 chain 2** (step 0.00164 against 0.0078-0.0094,
+  0% divergent) and **Ebb shard 4 chain 1** (step 0.00635, 0.1% divergent).
+  Same level as the others, so kept, not refitted (unlike `best` ML shard 1,
+  whose max-treedepth chain diverged on 19%). Prediction files pulled, md5
+  matched (Ebb a2fb7b97..., ML c3ce3239...). Convergence: ML acceptable (pop
+  R̂ 1.032, ESS 233), Ebb poor, only just (pop R̂ 1.058 for
+  `sd_Participant__bias_Strength`, ESS 106). **ELPD**: Ebb **-13,718.9, the
+  best coding on Ebbinghaus**: +243 over `weber` (SE 30; +329, SE 25,
+  without the rows with Pareto k > 0.7 in either fit), +553 over
+  untransformed (SE 40), +1,990 over `best` (SE 65), so `best` Ebb's deficit
+  is all √|S|, and √D alone helps. ML 55,065.1: -53 behind `weber` (SE 29;
+  -20, SE 26, on good-k rows), +166 over untransformed (SE 40), +137 over
+  `best` (SE 96). With VH's `best` (√D, |S|: -134 behind `weber`, SE 36, but
+  -25, SE 28, on good-k rows), √D is first or level on every illusion once
+  the poor-k rows are set aside, and `weber` is clearly behind on
+  Ebbinghaus. **The retained coding (`weber`, 2026-12-16) is the user's to
+  revisit**; nothing switched. `3_linearmodels.qmd` re-rendered with all
+  twelve fits, its text updated (convergence, "The Codings Compared", the
+  variant figures; their `fig-width` 7.2 -> 8.6 for ML's five columns), and
+  the manuscript's author note on the retained coding corrected.
+- **Ebbinghaus switched to √D (the user, 2026-12-19): the retained coding is
+  now the best of each illusion**, `weber` (log1p(D), |S|) on ML and VH,
+  `sqrtd` (√D, |S|) on Ebbinghaus. The model is otherwise identical. The
+  user weighed one coding for all against the best per illusion, and took
+  the latter because only Ebbinghaus differs and it is the only circle task.
+  **Pyllusion's Ebbinghaus difference is an area ratio**: the larger inner
+  circle's diameter is `sqrt(1 + |d|) * size_min`
+  (`_delboeuf_parameters_sizeinner()`, every release; only commit 9c00cd7,
+  reverted two days later in 00516e2, had `(1 + d)`), where ML and VH lines
+  are `(1 + d) * size_min`. That allows a different coding but does not
+  predict √: under Weber's law log1p of an area ratio is twice that of the
+  diameter ratio, the same after rescaling, and a linear code of diameter,
+  √(1 + d) − 1, bends less than log1p, not more. The choice rests on the
+  ELPD (and the R² search had also picked √ for Ebb's difference, with √|S|).
+  Checked before switching, from the prediction files: Ebb participant
+  effects under √D correlate ≥ .99 with `weber`'s for everything the
+  structure analysis uses (drift baseline .998, strength .999, PSE .996,
+  boundary 1.000, NDT .998, sigmadrift .992, poutlier .998); the same 12
+  effects pass D-vour > 1/3 on all three (VH holds back those that rise on
+  Ebb: boundary difficulty .07 -> .38, drift D×S incongruent .28 -> .47);
+  the redundancy rule removes the same Ebb variables (drift D×S congruent
+  vs strength incongruent .953 -> .972), so the same 26 variables. Ebb's
+  baseline sits at D = 0.22 (middle of the √ range) instead of 0.26.
+  Changed: `retained_models` in `3_linearmodels.qmd` (and its Pyllusion
+  sentence, which said diameters), `linear_model` (now per illusion) and
+  its text in `4_reliability.qmd`, the manuscript's Methods (third variant,
+  the retained codings, the area definition), the approximation figure's
+  caption and the author notes. `3_linearmodels.qmd`, `4_reliability.qmd`
+  and `5_correlates.qmd` re-rendered, so `study2_approximation.png`,
+  `study2_structure.png` and `study2_correlates.png` too. **What moved**
+  (before/after HTML diffed): the EGA returned the same seven lower-order and
+  two higher-order dimensions (the map's guard passed), every dimension score
+  correlates ≥ .995 with its `weber` version, and the numbers in the prose
+  moved by .01 to .04: higher-order item stability of the lapses and Ebb
+  sensitivity .89/.74 -> .93/.78, TEFI -27.77 vs -27.68, lapses–NDT link
+  −.31 -> −.32, PSE D-vour .83–.92, Ebb PSE vs boundary −.06 -> −.05, EFA
+  Ebb baseline .41 -> .40, 153 (not 154) trait correlations with BF₁₀ > 3 and
+  524 with BF₀₁ > 3; Spearman's ρ and raw Pearson now keep 140 and 139 of
+  them with no opposite evidence (one each before), and Spearman's ρ now
+  removes the same redundant parameters. The paper figure of the correlates
+  is unchanged in its counts (143, 39 with BF₁₀ > 3, largest .12). The
+  numbers computed once outside the scripts on 2026-12-17 (alternatives'
+  item stability, walktrap/EFA ARI, per-study EGAs) were not redone and are
+  marked as made with log1p on Ebb. Note: the Ebb outlier proportion
+  baseline correlates .998 between codings on raw medians but .948 after
+  rank-normalisation (near-tied small values reorder), so its trait
+  correlations moved more than the rest (e.g. with Disinhibition .074, BF₁₀
+  16, newly with evidence).
 
 ---
 

@@ -27,16 +27,19 @@ with `./hpc pull predictions`. The full fits hold some 70,000 participant-level
 parameters each, and were made with brms 2.21.0 (`server/AGENT.md` §3.9).
 
 ::: {.callout-note}
-**All three illusions use the same linear model**, with the Weber's-law coding
-of difficulty, log(1 + Difference), and |Strength| untransformed (since
-2026-12-16; the untransformed model before). It predicts the trials best on
-every illusion (`3_linearmodels.qmd`, "The Codings Compared"). All three are
+**All three illusions use the same linear model**, term for term, with
+|Strength| untransformed and difficulty coded as log(1 + Difference), Weber's
+law, on Müller-Lyer and Vertical-Horizontal, and as √Difference on Ebbinghaus
+(since 2026-12-19; log(1 + Difference) on all three from 2026-12-16, the
+untransformed model before). That is the coding that predicts the trials best
+on each illusion (`3_linearmodels.qmd`, "The Codings Compared"). All three are
 full fits, on every participant (`server/AGENT.md` §6.19), and the analyses
 across illusions run on the participants the three share. Each fit mixes
-slowly on the population SD of one of the participants' difficulty × strength
-slopes (`3_linearmodels.qmd`, "Convergence"): the drift variability's on
-Müller-Lyer (R-hat 1.06), the starting point's on Vertical-Horizontal (1.07)
-and the drift's on Ebbinghaus (1.06). Those slopes are the least certain here.
+slowly on the population SD of one of the participants' slopes
+(`3_linearmodels.qmd`, "Convergence"): the drift variability's difficulty ×
+strength on Müller-Lyer (R-hat 1.06), the starting point's difficulty ×
+strength on Vertical-Horizontal (1.07) and the starting point's strength on
+Ebbinghaus (1.06). Those slopes are the least certain here.
 :::
 
 ## Loading
@@ -56,19 +59,22 @@ source(if (dir.exists("server")) "server/models.R" else "analysis/server/models.
 
 data_path <- if (dir.exists("../data")) "../data/" else "data/"
 
-# The prediction file of the linear model retained for each illusion: the
-# Weber's-law coding, log(1 + Difference) with |Strength|, on all three (the
-# user's choice, 2026-12-16; untransformed until then). It has the highest ELPD
-# on every illusion (3_linearmodels.qmd, "The Codings Compared"). The full fits
-# (all participants, stanli NUTS, server/AGENT.md 6.19) are pulled into
-# models_stanli/predictions/ (`IGC_BACKEND=stanli ./hpc pull predictions/...`).
-# An illusion with no file yet is left out.
-linear_model <- "lin_ddm5weber"
+# The prediction file of the linear model retained for each illusion, the one
+# with the highest ELPD (3_linearmodels.qmd, "The Codings Compared"; the
+# user's choice, 2026-12-19): the Weber's-law coding, log(1 + Difference) with
+# |Strength|, on Müller-Lyer and Vertical-Horizontal, and √Difference with
+# |Strength| on Ebbinghaus. The Weber's-law coding on all three from
+# 2026-12-16, untransformed until then. The full fits (all participants,
+# stanli NUTS, server/AGENT.md 6.19) are pulled into models_stanli/predictions/
+# (`IGC_BACKEND=stanli ./hpc pull predictions/...`). An illusion with no file
+# yet is left out.
+linear_model <- c(MullerLyer = "lin_ddm5weber", VerticalHorizontal = "lin_ddm5weber",
+                  Ebbinghaus = "lin_ddm5sqrtd")
 stanli_path <- if (dir.exists("models_stanli")) "models_stanli/" else "analysis/models_stanli/"
 illusions <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal",
                Ebbinghaus = "Ebbinghaus")
 best_files <- imap_chr(illusions, \(label, ill) {
-  paste0(stanli_path, "predictions/", linear_model, "_", tolower(ill), "_", ill, ".rds")
+  paste0(stanli_path, "predictions/", linear_model[[ill]], "_", tolower(ill), "_", ill, ".rds")
 })
 # The model's parameters, as estimate_grouplevel() names them ("conditional"
 # is the drift)
@@ -117,7 +123,8 @@ by draw on the cluster:
 ```{r}
 effect_meanings <- c(
   "Baseline" = "The parameter with no illusion, at the middle difficulty and the centre of the ISI window",
-  "Difficulty" = "The effect of the difference between the targets, log(1 + Difference), with no illusion",
+  "Difficulty" = paste0("The effect of the difference between the targets (log(1 + Difference), ",
+                        "√Difference on Ebbinghaus), with no illusion"),
   "Strength (incongruent)" = "The slope of the illusion's strength when it is incongruent",
   "Strength (congruent)" = "The slope of the illusion's strength when it is congruent",
   "Difficulty x Strength (incongruent)" = "How the difference changes the slope of an incongruent illusion",
@@ -140,11 +147,13 @@ tibble(Effect = names(igc_grouplevel_effects),
   cols_align("left")
 ```
 
-The predictors are coded as in the fits: the difference, as log(1 + Difference),
-from −1 to 1 and the absolute strength from 0 to 1 over the range fitted, so the
+The predictors are coded as in the fits: the difference, as log(1 + Difference)
+on Müller-Lyer and Vertical-Horizontal and as √Difference on Ebbinghaus, from
+−1 to 1, and the absolute strength from 0 to 1 over the range fitted, so the
 slope of the strength is the change from no illusion to the strongest illusion
-of the range, and the middle difficulty is the middle of the range of
-log(1 + Difference). Each effect is a deviation of the participant from the
+of the range, and the middle difficulty is the middle of the range of the
+transformed difference (on Ebbinghaus, a difference of 0.22 rather than the
+0.26 of log(1 + Difference)). Each effect is a deviation of the participant from the
 population, on the link scale of its parameter, and the baseline a deviation
 from the participant's study, which has an intercept of its own. The outlier
 proportion has a baseline only. Baselines can be expected to be the most
@@ -153,8 +162,9 @@ between trials.
 
 The model-based PSE is the one effect that is not a deviation. It is computed
 draw by draw from the participant's total coefficients on the drift
-(population + study + participant), and converted from log(1 + Difference)
-back to the raw units of the difference. It is taken at the same strength as
+(population + study + participant), and converted from the transformed
+difference (log(1 + Difference), or √Difference on Ebbinghaus) back to its
+raw units. It is taken at the same strength as
 the empirical PSE below (`igc_pse_strength`, half the strongest of the range).
 It is the illusion's strength expressed as the
 physical difference it cancels. A precision common to all of a participant's
@@ -888,11 +898,11 @@ dimension_names <- tribble(
   ~Automatic,                                                         ~Name,                        ~Reversed,
   "H1 (L1 Drift (ML), L2 Boundary + Starting Point, L3 Drift (VH))", "Careful Responding",         FALSE,
   paste0("H2 (L4 Outlier Proportion + Starting Point, L5 Non-Decision Time, L6 Drift Variability, ",
-         "L7 Drift (Ebb))"),                                          "Encoding Precision",         FALSE,
-  "L1 Drift (ML)",                                                    "Illusion Sensitivity (ML)",  FALSE,
+         "L7 Drift (Ebb))"),                                          "Attentive Responding",       FALSE,
+  "L1 Drift (ML)",                                                    "Evidence Strength (ML)",     FALSE,
   "L2 Boundary + Starting Point",                                     "Response Caution",           FALSE,
   "L3 Drift (VH)",                                                    "Illusion Sensitivity (VH)",  FALSE,
-  "L4 Outlier Proportion + Starting Point",                           "Attentional Lapses",         FALSE,
+  "L4 Outlier Proportion + Starting Point",                           "Response Lapses",            FALSE,
   "L5 Non-Decision Time",                                             "Sensorimotor Latency",       FALSE,
   "L6 Drift Variability",                                             "Evidence Fluctuation",       FALSE,
   "L7 Drift (Ebb)",                                                   "Illusion Sensitivity (Ebb)", FALSE
@@ -905,16 +915,28 @@ dimension_names <- tribble(
 # ("Evidence Strength (ML)"). They are one now, as on the two other
 # illusions, and it is in Careful Responding. Notes from before then number
 # the dimensions otherwise (L1 to L8, H1 to H3).
-# The two higher-order names are carried over, as their dimensions hold what
-# they held: Careful Responding the caution and the Vertical-Horizontal
-# sensitivity (now also the Müller-Lyer one, no longer the Ebbinghaus one),
-# Encoding Precision the non-decision time, the drift variability and the
-# lapses (now also the Ebbinghaus sensitivity, which does not load on it).
-# "Encoding Precision" (the user, 2026-12-17): "encoding" places it before
-# the decision, where the non-decision time, its strongest part, sits. The
-# name does not say that the time is long, so the text below does. It was
-# "Perceptual Precision", which said nothing of the time, and before that
-# "Slow, Consistent Processing", too close to Careful Responding.
+# The names (the user, 2026-12-17, from what each score goes with, in "Does the
+# Illusion Game Measure Illusion Sensitivity?" and "The Dimensions and the
+# Response Times", below):
+# - L1 is "Evidence Strength (ML)", not "Illusion Sensitivity (ML)": its score
+#   follows the drift's baseline far more than the drift's PSE. On the two
+#   other illusions the drift's dimension is the illusion's effect, and keeps
+#   the name. The sensitivity to the Müller-Lyer illusion is its drift's PSE.
+# - H2 is "Attentive Responding". It was "Encoding Precision", which read the
+#   non-decision time as time spent encoding the stimulus: the model cannot
+#   tell that from the time spent executing the response, and what the score
+#   goes with is how late a participant's fastest responses are and how few
+#   are premature. Before that, "Perceptual Precision" and "Slow, Consistent
+#   Processing".
+# - L4 is "Response Lapses" (the user): responses that do not come from the
+#   stimulus, most of them given before it can have been processed. They are
+#   not guesses made after looking at it ("Fast Guessing" was turned down for
+#   that). It was "Attentional Lapses": the score does not say why the
+#   participant lapses, and premature responses can as well be impulsive as
+#   inattentive.
+# - H1 keeps "Careful Responding", carried over: it holds the caution and the
+#   Vertical-Horizontal sensitivity as before (now also the Müller-Lyer
+#   drift, no longer the Ebbinghaus sensitivity).
 unnamed <- setdiff(c(lower_dims$Label, lower_dims$H_Label), dimension_names$Automatic)
 if (length(unnamed) > 0) message("Dimensions left with their automatic label: ", paste(unnamed, collapse = "; "))
 named <- \(code, automatic) {
@@ -932,38 +954,48 @@ The dimensions are named by what they gather and by what their scores go
 with among the empirical indices (the matrix below), each name saying what a
 high score means:
 
-- **Illusion Sensitivity (ML, VH, Ebb)**: the drift of one illusion, i.e.
-  its baseline, the effects of the illusion's strength on it and its PSE.
-  One dimension per illusion. Each goes with that illusion's effect on errors
-  and its PSE. On Vertical-Horizontal and Ebbinghaus, the baseline hardly
-  loads on it, and the dimension is the illusion's effect. On Müller-Lyer it
-  does load: there, the participants whose evidence builds up faster also
-  have it moved more by the illusion (r = −.79 between the baseline and the
-  strength when incongruent, the drift being negative towards the correct
-  response).
+- **Evidence Strength (ML)**: the Müller-Lyer drift, i.e. its baseline, the
+  effects of the illusion's strength on it and its PSE. A high score is a
+  drift that everything moves more, the real difference between the targets
+  and the illusion alike: the participants whose evidence builds up faster
+  also have it moved more by the illusion (r = −.79 between the baseline and
+  the strength when incongruent, the drift being negative towards the correct
+  response). It goes with faster responses and a larger effect of the
+  illusion on errors. It is not the sensitivity to the illusion, which is the
+  drift's PSE: the score follows the baseline much more than the PSE ("Does
+  the Illusion Game Measure Illusion Sensitivity?", below).
+- **Illusion Sensitivity (VH, Ebb)**: the same parameters of the
+  Vertical-Horizontal and of the Ebbinghaus drift, one dimension each. There,
+  the baseline hardly loads on the dimension, and the score is the illusion's
+  effect: it is nearly the drift's PSE, and goes with the illusion's effect
+  on errors.
 - **Response Caution**: the boundary on the three illusions. It goes with
   slower responses and fewer errors on all three.
-- **Attentional Lapses**: the proportion of outliers on the three illusions,
-  with more errors and coarser discrimination (JND).
+- **Response Lapses**: the proportion of outliers on the three illusions,
+  i.e. of responses that do not come from the decision process. Most are
+  premature: the score goes with the share of a participant's responses
+  given in under 300 ms, which are at chance and faster than the stimulus can
+  be processed ("The Dimensions and the Response Times", below). They are
+  not guesses made after looking at the stimulus, but responses that do not
+  depend on it. The score also goes with more errors and coarser
+  discrimination (JND).
 - **Sensorimotor Latency**: the non-decision time on the three illusions.
 - **Evidence Fluctuation**: the drift's variability from trial to trial on
   the three illusions.
-- **Careful Responding** is caution with little sensitivity to the
-  Müller-Lyer and Vertical-Horizontal illusions. It goes with slower
+- **Careful Responding** is caution with a weaker Müller-Lyer drift and
+  little sensitivity to the Vertical-Horizontal illusion. It goes with slower
   responses and fewer errors, and with fewer lapses: these load on it too,
-  though less than on Encoding Precision, to which they belong (Dimension
-  Scores, below).
-- **Encoding Precision** is mostly a long non-decision time, with a
-  consistent drift and few lapses: more time spent before the decision,
-  evidence that varies less from trial to trial, and fewer responses at
-  random. It goes with slower responses, but hardly from caution, as in
-  Careful Responding: its score correlates weakly with Response Caution. It
-  also goes with finer discrimination (JND) on the three illusions. Its name
-  reads the non-decision time as time spent encoding the stimulus, which the
-  model cannot tell apart from the time spent executing the response: an
-  interpretation, resting on what that time goes with. The Ebbinghaus
-  sensitivity is counted in it, but does not load on it: it goes with
-  neither higher-order dimension.
+  though less than on Attentive Responding, to which they belong (Dimension
+  Scores, below). It is mostly Response Caution again.
+- **Attentive Responding** is mostly a long non-decision time, with few
+  lapses and a consistent drift: responses that start later, are rarely
+  premature, and rest on evidence that varies less from trial to trial. It
+  follows how late a participant's fastest responses are, and how few are
+  premature, more than how long they usually take, which is what Careful
+  Responding follows: its score correlates weakly with Response Caution. It
+  also goes with finer discrimination (JND) on the three illusions and fewer
+  errors where the illusion helps. The Ebbinghaus sensitivity is counted in
+  it, but does not load on it: it goes with neither higher-order dimension.
 
 The higher order is the weak part of this structure. The lower-order
 dimensions are the same under the three correlations and in nearly all the
@@ -1020,9 +1052,9 @@ network scores of the EGA: the participant's parameters weighted by their
 network loadings on the dimension. At the higher order, the same is made from
 the lower-order scores. A score's sign is arbitrary, so each is turned to
 rise with the variable that loads most on it, and then turned around where
-its name asks for it (`dimension_names`, above). None is at present: each
-illusion's sensitivity rises with the effect of the strength when
-incongruent on the drift, or with the drift's PSE. The fits code an error as
+its name asks for it (`dimension_names`, above). None is at present: the
+drift's dimension of each illusion rises with the effect of the strength
+when incongruent on the drift, or with the drift's PSE. The fits code an error as
 the upper boundary, so their drift is negative towards the correct response,
 and a baseline that builds up faster is a more negative one. The table gives
 how much each
@@ -1094,6 +1126,59 @@ for (i in seq_len(nrow(lower_dims))) {
 loadings_table
 ```
 
+### The Dimensions and the Response Times
+
+What the dimension scores go with in the participants' response times, which
+are not among the empirical indices: how fast their fastest responses are,
+how many are premature, how long they usually take, and how slow their
+slowest are. Each is computed per participant over all their trials of the
+three illusions, then centred within study and rank-normalised, as the other
+variables are. It is what the names of Response Lapses and Attentive
+Responding rest on.
+
+A response given in under 300 ms (`premature_limit`) is taken as premature:
+too fast to depend on the stimulus.
+
+```{r}
+# Per participant, over all their trials of the three illusions (the extremes
+# of the range included)
+premature_limit <- 0.3
+rt_indices <- c(Fastest = "Fastest responses (5th percentile)", Premature = "Share under 300 ms",
+                Median = "Median", Slowest = "Slowest responses (90th percentile)")
+rt_trials <- filter(trials_all, Illusion_Type %in% present, Participant %in% dim_scores$Participant)
+rt_premature <- summarise(rt_trials, Share = mean(RT < premature_limit), .by = Participant)
+rt_stats <- rt_trials |>
+  summarise(Fastest = quantile(RT, 0.05), Premature = mean(RT < premature_limit), Median = median(RT),
+            Slowest = quantile(RT, 0.90), .by = Participant) |>
+  left_join(studies_of, by = "Participant") |>
+  mutate(across(all_of(names(rt_indices)), \(x) if (center_within_study) x - mean(x) else x), .by = Study) |>
+  mutate(across(all_of(names(rt_indices)), rank_normal))
+rt_stats <- rt_stats[match(dim_scores$Participant, rt_stats$Participant), ]
+stopifnot(!anyNA(rt_stats$Participant))
+
+cor_colour <- \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-1, 1))(pmin(pmax(x, -1), 1))
+as_tibble(cor(dim_scores[score_vars], rt_stats[names(rt_indices)]), rownames = "Dimension") |>
+  gt() |>
+  tab_header(title = "The dimension scores and the response times",
+             subtitle = paste0("Pearson correlations, ", nrow(dim_scores), " participants, centred within study and ",
+                               "rank-normalised; response times over all the trials of the three illusions")) |>
+  cols_label(.list = c(list(Dimension = ""), as.list(rt_indices))) |>
+  fmt_number(-Dimension, decimals = 2) |>
+  data_color(-Dimension, fn = cor_colour) |>
+  gt_style()
+```
+
+Of the `r format(nrow(rt_trials), big.mark = ",")` trials,
+`r sprintf("%.2f%%", 100 * mean(rt_trials$RT < premature_limit))` were answered
+in under `r 1000 * premature_limit` ms, with
+`r sprintf("%.0f%%", 100 * mean(rt_trials$Error[rt_trials$RT < premature_limit]))`
+of errors, against
+`r sprintf("%.0f%%", 100 * mean(rt_trials$Error[rt_trials$RT >= premature_limit]))`
+for the others: these responses are at chance.
+`r sprintf("%.0f%%", 100 * mean(rt_premature$Share == 0))` of the participants
+gave none, and `r sprintf("%.0f%%", 100 * mean(rt_premature$Share >= 0.01))`
+gave 1% or more.
+
 ### The Two Levels, Drawn
 
 The two levels, drawn as one graph, the higher order above the lower:
@@ -1127,7 +1212,8 @@ neighbours are closer the stronger their link: from
 `r pitch_far` inches when they are not linked. A dimension with weak links,
 such as the Ebbinghaus sensitivity, therefore stands apart, and one linked
 to both of its neighbours, such as Response Caution, between the
-Müller-Lyer and Vertical-Horizontal sensitivities, sits between them. The
+Müller-Lyer evidence strength and the Vertical-Horizontal sensitivity, sits
+between them. The
 links that
 are not between neighbours are the edges of the top band. The rows only
 leave room for the rings, and within a ring the parameters sit around it,
@@ -1135,8 +1221,10 @@ the most strongly linked next to each other. The nodes are named by the illusion
 parameter (DV: drift variability, Bound: boundary, SP: starting point, NDT:
 non-decision time, Outl: outlier proportion) and the effect (base: baseline,
 diff: difficulty, S inc and S con: the strength when incongruent and
-congruent, DxS: difficulty × strength). The figure is also saved for the
-paper (`paper/figures/study2_structure.png`).
+congruent, DxS: difficulty × strength). This graph shows the result of the
+hierarchical EGA as it is, and stays in this script. It was the paper's figure
+until 2026-12-18: the paper's is now the map of the next section, which does
+without the higher order.
 
 ```{r}
 #| fig-width: 12
@@ -1155,7 +1243,8 @@ short_name <- function(variable) {
         effect_short[sub("^.*: ", "", info$Effect)], sep = "\n")
 }
 
-# The dimensions' colours, here and in the correlation matrix below. One
+# The dimensions' colours in this graph (the correlation matrix below and
+# 5_correlates.qmd have the map's since 2026-12-18, see the next section). One
 # family per higher-order dimension (dark, middle, light), and one step of it
 # per lower-order dimension. The three families stay apart under the common
 # colour-vision deficiencies, and the steps of a family differ in lightness.
@@ -1339,15 +1428,379 @@ structure_plot <- ggplot() +
   theme_void(base_size = 12) +
   theme(legend.position = "none", plot.margin = margin(8, 8, 4, 8))
 
-# The height that fits the layout at a width of 12 inches: coord_fixed keeps
-# the aspect, so a taller figure only adds white bands above and below
-panel <- ggplot_build(structure_plot)$layout$panel_params[[1]]
-structure_height <- (12 - 16 / 72.27) * diff(panel$y.range) / diff(panel$x.range) + 12 / 72.27
-paper_dir <- if (dir.exists("../paper")) "../paper/figures/" else "paper/figures/"
-ggsave(paste0(paper_dir, "study2_structure.png"), structure_plot, width = 12, height = structure_height, dpi = 300,
-       bg = "white",
-       device = ragg::agg_png)
+# (Not saved for the paper since 2026-12-18: its figure is the map below)
 structure_plot
+```
+
+### The Structure, as a Map
+
+The graph above draws what the hierarchical EGA returns, and an EGA gives
+every parameter one dimension, and every dimension one higher-order
+dimension. Two things follow that the participants' scores do not bear out
+(the user, 2026-12-18), and a third that the EGA cannot show:
+
+- **The dimensions form a chain, not two groups.** Few pairs of lower-order
+  scores correlate at all (first table below), and those that do run from one
+  dimension to the next. A higher-order dimension is then one dimension and
+  what it correlates with: Careful Responding is Response Caution (r = .91),
+  and the two drift dimensions counted in it are there through their
+  correlation with caution, not with each other.
+- **Two dimensions are placed where they do not belong.** The lapses
+  correlate with caution, in the other higher-order dimension, as much as with
+  anything in their own. The Ebbinghaus sensitivity correlates with nothing,
+  and is counted in a higher-order dimension all the same.
+- **The drift's baseline is shared by the three illusions**, as much as the
+  outlier proportion is and more than the drift variability, which each make
+  a dimension ("Is Each Variable Shared across Illusions?", below). Each
+  baseline can only be in one dimension, and falls in its own illusion's
+  drift, to whose other parameters it is tied more closely still. A factor
+  analysis, which lets a parameter load on several factors, makes a factor of
+  the baselines (third table below).
+
+```{r}
+# The correlations between the lower-order scores, and the links of the map:
+# the pairs from |r| = map_link_min
+map_link_min <- 0.20
+score_r <- cor(dim_scores[lower_dims$Label])
+as_tibble(score_r, rownames = "Dimension") |>
+  gt() |>
+  tab_header(title = "The correlations between the lower-order dimensions",
+             subtitle = paste0("Pearson correlations of their scores, ", nrow(dim_scores), " participants")) |>
+  cols_label(Dimension = "") |>
+  fmt_number(-Dimension, decimals = 2) |>
+  data_color(-Dimension, fn = cor_colour) |>
+  gt_style()
+
+# Each link in each study of at least 90 participants
+link_pairs <- which(abs(score_r) >= map_link_min & upper.tri(score_r), arr.ind = TRUE)
+map_links <- tibble(A = rownames(score_r)[link_pairs[, 1]], B = colnames(score_r)[link_pairs[, 2]],
+                    r = score_r[link_pairs])
+unlinked_max <- max(abs(score_r[upper.tri(score_r) & abs(score_r) < map_link_min]))
+score_study <- left_join(dim_scores, studies_of, by = "Participant")
+large_studies <- filter(count(score_study, Study), n >= 90)
+pmap_dfr(large_studies, \(Study, n) {
+  r_study <- cor(score_study[score_study$Study == Study, lower_dims$Label])
+  tibble(Study = paste0(Study, " (", n, ")"), Link = paste(map_links$A, "–", map_links$B), r = r_study[link_pairs])
+}) |>
+  pivot_wider(names_from = Study, values_from = r) |>
+  mutate(Pooled = map_links$r, .after = Link) |>
+  arrange(desc(abs(Pooled))) |>
+  gt() |>
+  tab_header(title = "The links between the dimensions, study by study",
+             subtitle = paste0("The pairs of lower-order scores with |r| of ", map_link_min,
+                               " or more over all the participants; the studies of 90 participants or more")) |>
+  cols_label(Link = "") |>
+  fmt_number(-Link, decimals = 2) |>
+  data_color(-Link, fn = cor_colour) |>
+  tab_source_note(paste0("The other ", choose(nrow(score_r), 2) - nrow(map_links), " pairs: |r| of ",
+                         sprintf("%.2f", unlinked_max), " or less.")) |>
+  gt_style()
+```
+
+An exploratory factor analysis of the same parameters (`psych::fa()`, minimum
+residuals, oblimin rotation), with the eight factors that a parallel analysis
+retains (`psych::fa.parallel()`, computed once). Each factor is named after
+the lower-order dimension that most of its main parameters (|loading| of .60
+or more) are in, or is new when it has none.
+
+```{r}
+efa_factors <- 8
+efa <- suppressWarnings(suppressMessages(psych::fa(as.data.frame(pooled_wide[kept_vars]), nfactors = efa_factors,
+                                                   rotate = "oblimin", fm = "minres")))
+efa_loadings <- unclass(efa$loadings)
+efa_top <- apply(abs(efa_loadings), 1, which.max)
+# Each factor as a lower-order dimension, or as a new one
+efa_dimension <- map_chr(seq_len(ncol(efa_loadings)), \(k) {
+  main <- names(efa_top)[efa_top == k & abs(efa_loadings[, k]) >= 0.6]
+  if (length(main) == 0) return(NA_character_)
+  names(sort(table(lower_wc[main]), decreasing = TRUE))[1]
+})
+efa_names <- if_else(is.na(efa_dimension), "New",
+                     lower_dims$Label[match(efa_dimension, lower_dims$Lower)])
+efa_names <- make.unique(efa_names, sep = " ")
+efa_order <- order(match(efa_dimension, lower_dims$Lower), na.last = TRUE)
+efa_table <- as_tibble(efa_loadings[, efa_order, drop = FALSE], .name_repair = "minimal") |>
+  set_names(efa_names[efa_order]) |>
+  mutate(Variable = rownames(efa_loadings), .before = 1) |>
+  left_join(tibble(Variable = names(lower_wc), Lower = unname(lower_wc)), by = "Variable") |>
+  left_join(select(lower_dims, Lower, L_order, Label), by = "Lower") |>
+  arrange(L_order, match(Variable, kept_vars)) |>
+  select(-Lower, -L_order)
+efa_gt <- gt(efa_table, groupname_col = "Label") |>
+  tab_header(title = "A factor analysis of the same parameters",
+             subtitle = paste0(efa_factors, " factors, oblimin; the parameters grouped by their lower-order ",
+                               "dimension in the EGA")) |>
+  cols_label(Variable = "") |>
+  fmt_number(all_of(efa_names), decimals = 2) |>
+  data_color(all_of(efa_names), fn = cor_colour) |>
+  tab_source_note("Bold: each parameter's largest loading.") |>
+  gt_style()
+for (i in seq_len(nrow(efa_table))) {
+  top <- names(which.max(abs(unlist(efa_table[i, efa_names[efa_order]]))))
+  efa_gt <- tab_style(efa_gt, cell_text(weight = "bold"), cells_body(columns = all_of(top), rows = i))
+}
+efa_gt
+```
+
+::: {.callout-note}
+**As of 2026-12-18.**
+
+- **The links.** Six pairs of scores correlate at .20 or more: the
+  Müller-Lyer evidence strength with caution (−.42), caution with the
+  Vertical-Horizontal sensitivity (−.38) and with the lapses (−.37), the
+  lapses with the non-decision time (−.32) and with the Vertical-Horizontal
+  sensitivity (.22), and the non-decision time with the drift variability
+  (−.26). Each has the same sign in every study of 90 participants or more,
+  and is at .15 or more in each but for the last in the EEG study (−.05, 96
+  participants). The fifteen other pairs are at .15 or less.
+- **The higher order.** The Müller-Lyer evidence strength and the
+  Vertical-Horizontal sensitivity, both in Careful Responding, correlate .14.
+  The lapses correlate −.37 with caution and −.32 with the non-decision time.
+  The Ebbinghaus sensitivity correlates .09 at most with another dimension,
+  and the six others account for 3% of its variance.
+- **The factor analysis** finds the seven dimensions again (its factor scores
+  correlate .90 to 1.00 with theirs), and an eighth factor: the drift's
+  baseline of the Vertical-Horizontal and Ebbinghaus illusions (.52 and .40),
+  on which the Müller-Lyer baseline also loads (.30). The three baselines
+  correlate .48 to .53 between illusions, and .43 to .59 in each study of 90
+  participants or more. The Müller-Lyer baseline stays with its own drift's
+  effects (.79), which is why that dimension is Evidence Strength (ML) and
+  not a sensitivity to the illusion.
+:::
+
+The map draws this, and is the paper's figure
+(`paper/figures/study2_structure.png`) since 2026-12-18, in place of the
+graph of the two levels above (the user's choice, after drafts):
+
+- **The dimensions** are the seven lower-order ones of the EGA, with their
+  parameters in a ring, as above. There is no higher order.
+- **A line is a correlation**, grey when positive and red when negative,
+  wider the stronger it is. Within a dimension, between its parameters.
+  Between two dimensions, between their scores, from |r| =
+  `r map_link_min`, with the coefficient written along it, and on a wider
+  scale than the parameters' lines so that these links stand out. These are
+  plain correlations, where the graph above has the partial correlations of
+  the GLASSO networks.
+- **The three drift dimensions meet at their baselines**, which sit together
+  in the dashed circle, joined by their correlations between illusions.
+- **The colours are the kind of dimension**, not a higher order: warm for the
+  drift rate's parameters, which cluster by illusion, and blue for the other
+  parameters of the model, which cluster by type (the starting point's effect
+  has no cluster of its own, and sits with the boundary or the outliers).
+  They are the two families of the graph above, where they are the two
+  higher-order dimensions. The matrix below and `5_correlates.qmd` have the
+  map's colours (the user, 2026-12-18; the graph's until then). A
+  higher-order dimension, which has no colour here, keeps there its colour
+  of the graph above.
+- **The nodes are named in words**: the illusion, then the parameter (its
+  baseline, when no effect is named), and for the drift rate the effect only.
+  Incongruent and Congruent are the effects of the illusion's strength when
+  it works against and with the correct response.
+
+The dimensions are placed by hand (`map_layout`, keyed by their automatic
+labels, as `dimension_names` is), along their chain of links. If the EGA
+returns other dimensions, the chunk stops until they are given a place.
+
+```{r}
+#| fig-width: 12
+#| fig-height: 7.75
+#| fig-dpi: 200
+
+# (outline(), ring_order(), text_on() and sign_colours: from the graph above)
+
+# The nodes' names, in words (the user, 2026-12-18: the acronyms of the graph
+# above were hard to read)
+node_words <- c("Drift: Baseline" = "Baseline", "Drift: Difficulty" = "Difficulty",
+                "Drift: Strength (incongruent)" = "Incongruent", "Drift: Strength (congruent)" = "Congruent",
+                "Drift: Difficulty x Strength (incongruent)" = "Difficulty ×\nIncongruent",
+                "Drift: Difficulty x Strength (congruent)" = "Difficulty ×\nCongruent", "Drift: PSE" = "PSE",
+                "Drift Variability: Baseline" = "Drift\nvariability", "Boundary: Baseline" = "Boundary",
+                "Starting Point: Strength (incongruent)" = "Start point:\nIncongruent",
+                "Starting Point: Strength (congruent)" = "Start point:\nCongruent",
+                "Non-Decision Time: Baseline" = "Non-decision\ntime", "Outlier Proportion: Baseline" = "Outliers")
+# The two kinds of dimensions: the drift of one illusion (its parameters all
+# come from that illusion), and the others
+map_info <- tibble(Variable = names(lower_wc), Lower = unname(lower_wc)) |>
+  left_join(select(vars_info, Variable, Illusion_Type, Effect), by = "Variable") |>
+  mutate(Kind = if_else(n_distinct(Illusion_Type) == 1, "drift", "general"), .by = Lower) |>
+  mutate(Shared = Kind == "drift" & Effect == "Drift: Baseline",
+         Word = unname(node_words[Effect]),
+         Name = paste(illusion_codes[Illusion_Type], if_else(is.na(Word), sub(": ", ":\n", Effect), Word), sep = "\n"))
+map_families <- list(drift = c("#A2400C", "#EE7A1C", "#F8C15C"), general = c("#0B4F8A", "#3D8FD1", "#A6CFEE"))
+
+# The layout, in inches at the size of the figure
+map_node_r <- 0.40    # the radius of a parameter's node
+map_node_gap <- 1.0   # between the centres of two neighbours of a ring
+hub <- c(2.95, -3.6)  # the centre of the three drift baselines
+hub_r <- 0.68         # the baselines' distance from it
+petal_d <- 2.4        # from it to the centre of a drift dimension's other parameters
+label_off <- 0.15     # from a link to its coefficient
+# Each dimension's place. A drift dimension is a petal around the hub, in the
+# direction `angle` (degrees); another is a ring centred on (cx, cy). side,
+# dx: its name, above or below its patch, and moved sideways from its end.
+map_layout <- tribble(
+  ~Automatic,                                ~cx,   ~cy,   ~angle, ~side,    ~dx,
+  "L1 Drift (ML)",                           NA,    NA,    112,    "top",    -0.4,
+  "L3 Drift (VH)",                           NA,    NA,    352,    "bottom", 1.05,
+  "L7 Drift (Ebb)",                          NA,    NA,    232,    "bottom", -0.45,
+  "L2 Boundary + Starting Point",            5.55,  -0.55, NA,     "top",    0,
+  "L4 Outlier Proportion + Starting Point",  8.8,   -2.3,  NA,     "bottom", 0.3,
+  "L5 Non-Decision Time",                    11.5,  -0.55, NA,     "top",    0,
+  "L6 Drift Variability",                    11.8,  -4.2,  NA,     "bottom", 0)
+map_dims <- distinct(map_info, Lower, Kind) |>
+  left_join(select(lower_dims, Lower, L_order, Label, Automatic), by = "Lower") |>
+  left_join(map_layout, by = "Automatic") |>
+  arrange(L_order) |>
+  mutate(Colour = colorRampPalette(map_families[[Kind[1]]])(n()), .by = Kind)
+# The dimensions' colours, here, in the correlation matrix below and in
+# 5_correlates.qmd: one family per kind of dimension, one step per dimension.
+# A higher-order dimension has none in the map: where one is needed, it keeps
+# its colour of the graph above, `higher_colours` (the user, 2026-12-18).
+map_colours <- deframe(select(map_dims, Label, Colour))
+if (!setequal(map_dims$Automatic, map_layout$Automatic) ||
+    any(is.na(map_dims$angle) != (map_dims$Kind == "general")) ||
+    any(summarise(map_info, n = sum(Shared), .by = c(Lower, Kind)) |> filter(Kind == "drift") |> pull(n) != 1)) {
+  stop("The dimensions are not those of `map_layout`: give each its place (a drift dimension an angle, ",
+       "another a centre).")
+}
+
+# The parameters: around the ring of their dimension. A drift dimension's
+# baseline is at the hub, and its other parameters in a ring further out, one
+# of them pointing away from the hub (two: side by side, across the petal).
+map_ring <- function(v, cx, cy, start) {
+  n <- length(v)
+  radius <- if (n == 1) 0 else map_node_gap / (2 * sin(pi / n))
+  angle <- start - 2 * pi * (seq_len(n) - 1) / n
+  tibble(Variable = v, x = cx + radius * cos(angle), y = cy + radius * sin(angle))
+}
+map_nodes <- pmap_dfr(map_dims, \(Lower, Kind, cx, cy, angle, ...) {
+  info <- map_info[map_info$Lower == Lower, ]
+  if (Kind == "general") {
+    v <- info$Variable[ring_order(abs(r_pooled[info$Variable, info$Variable, drop = FALSE]))]
+    return(map_ring(v, cx, cy, pi / 2 + if (length(v) %% 2 == 0) pi / length(v) else 0))
+  }
+  u <- c(cos(angle * pi / 180), sin(angle * pi / 180))
+  others <- info$Variable[!info$Shared]
+  bind_rows(tibble(Variable = info$Variable[info$Shared], x = hub[1] + hub_r * u[1], y = hub[2] + hub_r * u[2]),
+            map_ring(others, hub[1] + petal_d * u[1], hub[2] + petal_d * u[2],
+                     angle * pi / 180 + if (length(others) == 2) pi / 2 else 0))
+}) |>
+  left_join(select(map_info, Variable, Lower, Name, Shared), by = "Variable") |>
+  left_join(select(map_dims, Lower, Label, Colour), by = "Lower")
+
+# A dimension's patch, and its name over the top of the patch or under its
+# bottom
+map_patches <- map_nodes |>
+  group_by(Label, Colour) |>
+  group_modify(\(d, key) outline(d$x, d$y, map_node_r + 0.13)) |>
+  ungroup()
+map_centres <- summarise(map_nodes, cx = mean(x), cy = mean(y), .by = Label)
+map_boxes <- map_dims |>
+  mutate(Text = str_wrap(sub("^L[0-9]+ ", "", Label), 15), half = 0.1 * (str_count(Text, "\n") + 1) + 0.09) |>
+  select(Label, Colour, side, dx, Text, half) |>
+  pmap_dfr(\(Label, Colour, side, dx, Text, half) {
+    patch <- map_patches[map_patches$Label == Label, ]
+    end <- if (side == "top") max(patch$y) else min(patch$y)
+    tibble(Colour, Text, x = mean(patch$x[abs(patch$y - end) < 0.03]) + dx,
+           y = end + (if (side == "top") 1 else -1) * (0.13 + half))
+  })
+
+# The lines between two parameters: of one dimension, and between the drift
+# baselines of two illusions
+map_pairs <- which(upper.tri(r_pooled[kept_vars, kept_vars]), arr.ind = TRUE)
+map_edges <- tibble(A = kept_vars[map_pairs[, 1]], B = kept_vars[map_pairs[, 2]],
+                    r = r_pooled[kept_vars, kept_vars][map_pairs]) |>
+  left_join(select(map_nodes, A = Variable, x, y, Lower_A = Lower, Shared_A = Shared), by = "A") |>
+  left_join(select(map_nodes, B = Variable, xend = x, yend = y, Lower_B = Lower, Shared_B = Shared), by = "B") |>
+  filter(Lower_A == Lower_B | (Shared_A & Shared_B)) |>
+  mutate(Sign = if_else(r > 0, "positive", "negative")) |>
+  arrange(abs(r))
+
+# The links between two dimensions (map_links, above), from centre to centre
+# under the patches. Each coefficient: in the middle of the part of the link
+# that is outside the two patches, along the line (read from left to right)
+# and moved off it to its upper side.
+in_polygon <- function(px, py, polygon) {
+  n <- nrow(polygon)
+  j <- c(n, seq_len(n - 1))
+  map2_lgl(px, py, \(a, b) {
+    crossed <- ((polygon$y > b) != (polygon$y[j] > b)) &
+      (a < (polygon$x[j] - polygon$x) * (b - polygon$y) / (polygon$y[j] - polygon$y) + polygon$x)
+    sum(crossed) %% 2 == 1
+  })
+}
+map_link_lines <- map_links |>
+  left_join(select(map_centres, A = Label, x = cx, y = cy), by = "A") |>
+  left_join(select(map_centres, B = Label, xend = cx, yend = cy), by = "B") |>
+  mutate(Sign = if_else(r > 0, "positive", "negative"))
+map_link_lines <- bind_cols(map_link_lines, pmap_dfr(map_link_lines, \(A, B, x, y, xend, yend, ...) {
+  t <- seq(0, 1, length.out = 400)
+  px <- x + t * (xend - x)
+  py <- y + t * (yend - y)
+  outside <- !in_polygon(px, py, map_patches[map_patches$Label == A, ]) &
+    !in_polygon(px, py, map_patches[map_patches$Label == B, ])
+  a <- atan2(yend - y, xend - x)
+  if (cos(a) < 0) a <- a + pi
+  tibble(lx = mean(range(px[outside])) - label_off * sin(a), ly = mean(range(py[outside])) + label_off * cos(a),
+         angle = a * 180 / pi)
+}))
+r_text <- \(r) sub("^-", "−", sub("^(-?)0\\.", "\\1.", sprintf("%.2f", r)))
+
+# The circle around the shared baselines, with its note, and the key of the
+# two families of colours
+pale <- \(col) colorspace::hex(colorspace::mixcolor(0.84, colorspace::hex2RGB(col), colorspace::hex2RGB("#FFFFFF")))
+hub_circle_r <- hub_r + map_node_r + 0.2
+hub_circle <- tibble(a = seq(0, 2 * pi, length.out = 181), x = hub[1] + hub_circle_r * cos(a),
+                     y = hub[2] + hub_circle_r * sin(a))
+note_direction <- c(cos(-80 * pi / 180), sin(-80 * pi / 180))
+note_from <- hub + hub_circle_r * note_direction
+note_to <- hub + (hub_circle_r + 0.85) * note_direction
+key_x <- 7.0
+key_y <- min(map_patches$y) + c(0.35, -0.15)
+key_dots <- tibble(x = key_x + rep(c(0, 0.28, 0.56), 2), y = rep(key_y, each = 3),
+                   fill = c(map_families$drift, map_families$general))
+key_text <- tibble(x = key_x + 0.9, y = key_y, label = c("Drift rate parameters, which cluster by illusion",
+                                                        "Other model parameters, which cluster by type"))
+
+map_plot <- ggplot() +
+  # The links between the dimensions, under their patches
+  geom_segment(data = map_link_lines, aes(x, y, xend = xend, yend = yend, colour = Sign,
+                                          linewidth = I(0.8 + 6.5 * abs(r))), lineend = "butt") +
+  geom_polygon(data = map_patches, aes(x, y, group = Label, fill = I(pale(Colour)))) +
+  geom_path(data = hub_circle, aes(x, y), linetype = "22", linewidth = 0.55, colour = "grey20") +
+  # The correlations between the parameters
+  geom_segment(data = map_edges, aes(x, y, xend = xend, yend = yend, colour = Sign,
+                                     linewidth = I(0.15 + 3.2 * abs(r)), alpha = I(0.2 + 0.75 * abs(r)))) +
+  ggforce::geom_circle(data = map_nodes, aes(x0 = x, y0 = y, r = map_node_r, fill = I(Colour)), colour = "white",
+                       linewidth = 0.7) +
+  geom_text(data = map_nodes, aes(x, y, label = Name, colour = I(text_on(Colour))), size = 2.6, lineheight = 0.84) +
+  geom_text(data = map_link_lines, aes(lx, ly, label = r_text(r), angle = angle), size = 3.2, colour = "grey10",
+            fontface = "bold") +
+  geom_label(data = map_boxes, aes(x, y, label = Text, fill = I(Colour), colour = I(text_on(Colour))),
+             size = 3.4, fontface = "bold", lineheight = 0.85, label.padding = unit(0.4, "lines"),
+             label.r = unit(0.35, "lines"), border.colour = "white", linewidth = 0.6) +
+  annotate("segment", x = note_from[1], y = note_from[2], xend = note_to[1], yend = note_to[2], linewidth = 0.3,
+           colour = "grey20") +
+  annotate("text", x = note_to[1] - 0.45, y = note_to[2] - 0.08, hjust = 0, vjust = 1, size = 3.2, lineheight = 0.9,
+           fontface = "italic", colour = "grey20",
+           label = "The baseline drift rate is\nshared by the three illusions") +
+  ggforce::geom_circle(data = key_dots, aes(x0 = x, y0 = y, r = 0.13, fill = I(fill)), colour = "white",
+                       linewidth = 0.4) +
+  geom_text(data = key_text, aes(x, y, label = label), hjust = 0, size = 3.2, colour = "grey20") +
+  scale_colour_manual(values = sign_colours) +
+  coord_fixed(clip = "off") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "none", plot.margin = margin(8, 8, 8, 8))
+
+# Saved for the paper, at the height that fits the layout at a width of 12
+# inches: coord_fixed keeps the aspect, so a taller figure only adds white
+# bands above and below
+panel <- ggplot_build(map_plot)$layout$panel_params[[1]]
+map_height <- (12 - 16 / 72.27) * diff(panel$y.range) / diff(panel$x.range) + 16 / 72.27
+paper_dir <- if (dir.exists("../paper")) "../paper/figures/" else "paper/figures/"
+ggsave(paste0(paper_dir, "study2_structure.png"), map_plot, width = 12, height = map_height, dpi = 300,
+       bg = "white", device = ragg::agg_png)
+map_plot
 ```
 
 ### All the Variables Together
@@ -1365,12 +1818,15 @@ The frames are the main clusters: those of the same tree, cut at 1 − |r| =
 `cluster_cut`, with at least `cluster_min` variables. With complete linkage,
 every two variables of a frame correlate above 1 − `cluster_cut` in absolute
 value (|r| > .30). A frame takes the colour of the dimension whose score
-falls in it, the same as in the graph above. A cluster that holds the scores
+falls in it, the same as in the map above (since 2026-12-18; the colours of
+the graph of the two levels until then). A cluster that holds the scores
 of several lower-order dimensions of the same higher-order dimension takes
-the latter's colour, and its two branches in the tree are framed inside it,
+the latter's colour in the graph of the two levels (the higher order has
+none in the map), and its two branches in the tree are framed inside it,
 over its own frame, each in the colour of its lower-order dimension when it
-holds one. A cluster
-with no dimension score in it is framed in dark grey. The frames are drawn
+holds one. The other clusters, which hold no dimension's score (or the
+scores of dimensions of several higher-order ones), are framed in dark grey.
+The frames are drawn
 just outside their tiles.
 
 The frames are nested only where the matrix's own clustering agrees with the
@@ -1417,7 +1873,7 @@ cluster_min <- 3
 # A cluster's dimension, for its colour: the lower-order dimension whose
 # score it holds, the higher-order dimension when it holds the scores of
 # several of its lower-order dimensions, and none otherwise
-no_dimension <- "No dimension score"
+no_dimension <- "Other clusters"
 frame_dimension <- function(variables) {
   lower <- intersect(variables, lower_dims$Label)
   higher <- unique(lower_dims$H_Label[lower_dims$Label %in% lower])
@@ -1451,7 +1907,7 @@ legend_entries <- bind_rows(cluster_frames, inner_frames) |>
   pull(Dimension) |>
   unique()
 legend_entries <- c(setdiff(legend_entries, no_dimension), intersect(no_dimension, legend_entries))
-frame_colours <- c(setNames(higher_colours[lower_dims$H], lower_dims$H_Label), lower_colours,
+frame_colours <- c(setNames(higher_colours[lower_dims$H], lower_dims$H_Label), map_colours,
                    setNames("grey25", no_dimension))[legend_entries]
 n_vars <- length(matrix_vars)
 # The frames' line, and half its width in tiles at the size of this figure:
@@ -1660,27 +2116,29 @@ place of two lower-order dimensions, the same two as before that change.
   here, while Pearson's r on the raw values differs by up to .21, almost only
   where a heavy-tailed index is involved: the IES on incongruent trials
   (excess kurtosis 54 to 148), whose correlations shrink, and the VH drift's
-  PSE (44). The same parameters are redundant under all three, but for one
-  that Spearman's ρ keeps (the Ebbinghaus drift's difficulty × strength).
+  PSE (44). The same parameters are redundant under all three (since the
+  √Difference coding of Ebbinghaus, 2026-12-19; before it, Spearman's ρ kept
+  the Ebbinghaus drift's difficulty × strength).
 - **The lower order** gathers the same parameters under all three, in seven
   dimensions. Their scores correlate .96 or more with those above, but for
-  Attentional Lapses (.86), whose score is made from the outlier proportions'
+  Response Lapses (.86), whose score is made from the outlier proportions'
   heavy tails under the two others. Over the 500 resamples, there are seven
-  dimensions in 90% of them, and every parameter stays in its own (item
+  dimensions in about 90% of them (90 to 91% from one render to the next), and every parameter stays in its own (item
   stability 1.00) but the two effects of the strength on the starting point
-  that are counted with the lapses (.54 and .77).
+  that are counted with the lapses (.50 and .76).
 - **The higher order** has two dimensions under all three, and five of the
   seven lower-order dimensions keep theirs, with an item stability of 1.00.
-  **Attentional Lapses** is in Careful Responding under Spearman's ρ, and in
-  Encoding Precision otherwise. **Illusion Sensitivity (Ebb)** is in Careful
-  Responding under Pearson's r on the raw values, and in Encoding Precision
-  otherwise. The lapses load on both (−.20 and −.32), and the Ebbinghaus
+  **Response Lapses** is in Careful Responding under Spearman's ρ, and in
+  Attentive Responding otherwise. **Illusion Sensitivity (Ebb)** is in Careful
+  Responding under Pearson's r on the raw values, and in Attentive Responding
+  otherwise. The lapses load on both (−.20 and −.33), and the Ebbinghaus
   sensitivity on neither (|loading| ≤ .04). Their item stability at the
-  higher order is .89 and .74 here (the table of item stability above),
+  higher order is .93 and .78 here (the table of item stability above),
   against .54 to .87 and .70 under Spearman's ρ, and .44 to .96 and .62
   under Pearson's r (computed once, outside this script, for the
-  alternatives). The scores of Careful Responding and Encoding Precision
-  correlate .91 to .99 with those above.
+  alternatives, on 2026-12-17, with log(1 + Difference) on Ebbinghaus).
+  The scores of Careful Responding and Attentive Responding correlate .91
+  to .99 with those above.
 - **Louvain** ends in the same partition of the higher order in every run,
   here (the table of partitions above) and under each alternative (computed
   once, outside this script). Until this change it ended in two, the one used
@@ -1688,9 +2146,10 @@ place of two lower-order dimensions, the same two as before that change.
   Spearman's ρ, .15 under Pearson's r): the two higher-order dimensions are
   hardly more linked within than between. EGAnet's fit says the same: the
   higher order fits no better than the seven lower-order dimensions alone
-  (TEFI −27.74 against −27.70).
+  (TEFI −27.77 against −27.68).
 - **Other methods and the studies one by one** (computed once, outside this
-  script, on the variables kept here). For the lower order, a walktrap
+  script, on the variables kept here, on 2026-12-17, with log(1 + Difference)
+  on Ebbinghaus). For the lower order, a walktrap
   partition of the same network and an exploratory factor analysis (oblimin,
   the eight factors of a parallel analysis, each parameter in the factor it
   loads most on) agree with the seven dimensions for the most part (adjusted
@@ -1701,7 +2160,7 @@ place of two lower-order dimensions, the same two as before that change.
   Ebbinghaus sensitivity there in two others, and a factor analysis of the
   scores gives the Ebbinghaus sensitivity a communality of .01, with the
   lapses loading on both factors. What holds everywhere is that the
-  Müller-Lyer sensitivity goes with (low) caution, and the non-decision time
+  Müller-Lyer evidence strength goes with (low) caution, and the non-decision time
   with (low) drift variability.
 
 The per-illusion EGA (below) was not redone under the alternatives. The
@@ -1730,13 +2189,16 @@ published_error_rates <- bind_rows(Linear = trials, All = trials_all, .id = "Tri
 # One row per participant: every variable of the matrix (centred within study,
 # as above) and the participant's study, with the kind of each variable and
 # the order of the matrix. Also the dimensions: each lower-order one, in order,
-# with its higher-order one and their colours in the graph above.
+# with its higher-order one, their colours in the map above, and its kind
+# there ("drift": the drift rate of one illusion; "general": a parameter on
+# the three illusions).
 saveRDS(list(data = left_join(matrix_data, studies_of, by = "Participant"),
              scores = score_vars, higher = unique(lower_dims$H_Label), parameters = param_vars,
              indices = index_vars, index_labels = index_definitions$Label, order = matrix_vars,
              dimensions = transmute(lower_dims, Lower = Label, Higher = H_Label,
-                                    Lower_Colour = unname(lower_colours[Label]),
-                                    Higher_Colour = unname(higher_colours[H])),
+                                    Lower_Colour = unname(map_colours[Label]),
+                                    Higher_Colour = unname(higher_colours[H]),
+                                    Map_Kind = map_dims$Kind[match(Label, map_dims$Label)]),
              center_within_study = center_within_study, rank_normalised = TRUE,
              error_rates = published_error_rates, illusion_codes = illusion_codes,
              data_raw = pooled_wide_raw[c("Participant", measured_vars)],
@@ -1848,6 +2310,222 @@ between Vertical-Horizontal and Ebbinghaus, although the main
 ones (the strength when incongruent, the PSE) are among the most reliable
 estimates. The illusion's effect on response times is
 shared, but goes with the boundary more than with these.
+:::
+
+### Does the Illusion Game Measure Illusion Sensitivity?
+
+Two questions that the structure above raises, answered from the variables of
+the matrix:
+
+1. **Is a participant's sensitivity to an illusion something else than how
+   they respond in general**, i.e. their caution, their non-decision time,
+   their lapses and the variability of their drift?
+2. **Is it one ability, shared by the illusions, or one per illusion?**
+
+The sensitivity is taken as the drift's PSE: the physical difference that the
+illusion cancels. A precision common to a participant's drift coefficients
+cancels out of it ("The Participants' Effects", above), while it stays in the
+raw effect of the strength, which is given beside it for comparison, as is
+the score of the lower-order dimension made of the illusion's drift.
+
+For the first question, per illusion:
+
+- **D-vour**: how reliably the measure tells the participants apart.
+- **With the baseline**: its correlation with the drift's baseline, i.e. how
+  much it follows how fast the participant's evidence builds up.
+- **With the empirical PSE**: its correlation with the PSE read from the
+  participant's errors, without the model, and the same once the four general
+  parameters of that illusion, its drift's baseline and its JND are
+  partialled out of both.
+- **R² from the general parameters**: the share of its variance that the
+  boundary, the non-decision time, the outlier proportion and the drift's
+  variability account for together. Those of the same illusion come from the
+  same fit, where a trade-off between parameters could link them. Those of
+  the two other illusions come from other fits, so a link with them is a
+  link between participants.
+- **With the boundary**: its correlation with the boundary of the same
+  illusion, and of the two others (their mean).
+
+```{r}
+# How a participant responds, whatever the illusion: the baselines of the
+# four parameters that are not the drift
+general_parameters <- c("Boundary: Baseline", "Non-Decision Time: Baseline", "Outlier Proportion: Baseline",
+                        "Drift Variability: Baseline")
+sensitivity_parameter <- "Drift: PSE"
+# The studies taken one by one, below: those of at least this many participants
+min_study <- 90
+stopifnot(all(c(general_parameters, sensitivity_parameter, "Drift: Baseline", "Drift: Strength (incongruent)") %in%
+                param_effects$Effect),
+          all(c("PSE (difference)", "JND (difference)") %in% index_definitions$Label))
+
+# The share of a variable's variance that others account for together, and the
+# correlation of two variables once others are partialled out of both
+r2_of <- function(y, predictors, data = matrix_data) {
+  d <- na.omit(data[c(y, predictors)])
+  summary(lm(d[[1]] ~ as.matrix(d[-1])))$r.squared
+}
+partial_r <- function(x, y, controls, data = matrix_data) {
+  d <- na.omit(data[c(x, y, controls)])
+  cor(resid(lm(d[[x]] ~ as.matrix(d[controls]))), resid(lm(d[[y]] ~ as.matrix(d[controls]))))
+}
+r_of <- \(x, y, data = matrix_data) cor(data[[x]], data[[y]], use = "pairwise.complete.obs")
+# A parameter's D-vour on one illusion
+dvour_value <- function(ill, effect) {
+  value <- dvour$D_vour[dvour$Illusion_Type == ill & paste0(dvour$Model_Parameter, ": ", dvour$Effect) == effect]
+  stopifnot(length(value) == 1)
+  value
+}
+# The lower-order dimension made of one illusion's drift alone, if there is one
+drift_dimension <- function(ill) {
+  own <- map_lgl(lower_dims$Members, \(m) all(startsWith(m, paste(illusion_codes[[ill]], "Drift:"))))
+  if (sum(own) == 1) lower_dims$Label[own] else NA_character_
+}
+
+sensitivity_table <- map_dfr(present, \(ill) {
+  v <- \(effect) paste(illusion_codes[[ill]], effect)
+  others <- setdiff(present, ill)
+  own_general <- v(general_parameters)
+  other_general <- as.vector(outer(illusion_codes[others], general_parameters, paste))
+  measures <- c(v(sensitivity_parameter), v("Drift: Strength (incongruent)"), drift_dimension(ill))
+  kinds <- c("parameter", "parameter", "score")[!is.na(measures)]
+  measures <- measures[!is.na(measures)]
+  map2_dfr(measures, kinds, \(variable, kind) {
+    tibble(Illusion = illusions[[ill]],
+           Measure = if (kind == "score") paste("Score:", variable) else sub("^[A-Za-z]+ ", "", variable),
+           D_vour = if (kind == "score") NA_real_ else dvour_value(ill, sub("^[A-Za-z]+ ", "", variable)),
+           Baseline = r_of(variable, v("Drift: Baseline")),
+           Empirical = r_of(variable, v("PSE (difference)")),
+           Empirical_partial = partial_r(variable, v("PSE (difference)"),
+                                         c(own_general, v("Drift: Baseline"), v("JND (difference)"))),
+           R2_own = r2_of(variable, own_general), R2_other = r2_of(variable, other_general),
+           Boundary_own = r_of(variable, v("Boundary: Baseline")),
+           Boundary_other = mean(map_dbl(others, \(o) r_of(variable, paste(illusion_codes[[o]], "Boundary: Baseline")))))
+  })
+})
+
+sensitivity_table |>
+  gt(groupname_col = "Illusion") |>
+  tab_header(title = "The illusion's effect on a participant, and how they respond in general",
+             subtitle = paste0("Pearson correlations and R², ", nrow(matrix_data), " participants, centred within study ",
+                               "and rank-normalised")) |>
+  tab_spanner("With the empirical PSE", c(Empirical, Empirical_partial)) |>
+  tab_spanner("R² from the general parameters", c(R2_own, R2_other)) |>
+  tab_spanner("With the boundary", c(Boundary_own, Boundary_other)) |>
+  cols_label(Measure = "", D_vour = "D-vour", Baseline = "With the baseline", Empirical = "r", Empirical_partial = "partial",
+             R2_own = "same illusion", R2_other = "other illusions", Boundary_own = "same illusion",
+             Boundary_other = "other illusions") |>
+  fmt_number(-c(Illusion, Measure), decimals = 2) |>
+  data_color(c(Baseline, Empirical, Empirical_partial, Boundary_own, Boundary_other), fn = cor_colour) |>
+  data_color(D_vour, fn = dvour_colour) |>
+  data_color(c(R2_own, R2_other), fn = scales::col_numeric(c("white", "#FFE0B2", "#E65100"), domain = c(0, 1))) |>
+  sub_missing() |>
+  tab_source_note(paste0("General parameters: the baselines of the boundary, the non-decision time, the outlier ",
+                         "proportion and the drift's variability. Partial: with those of the same illusion, its drift's ",
+                         "baseline and its JND partialled out. Other illusions: the general parameters, or the boundary, ",
+                         "of the two other illusions, which come from other fits. Score: the lower-order dimension made ",
+                         "of the illusion's drift.")) |>
+  gt_style()
+```
+
+For the second question, the correlation of each measure with itself between
+two illusions, as in "Is Each Variable Shared across Illusions?", with three
+more columns: the same correlation corrected for the uncertainty of the two
+estimates (divided by the square root of the product of their D-vour, which is
+only an approximation of a reliability), with the general parameters of both
+illusions partialled out, and its range over the studies of at least
+`r min_study` participants taken one by one. The drift's baseline, the
+boundary and the non-decision time are there for comparison.
+
+```{r}
+study_sizes <- count(left_join(select(matrix_data, Participant), studies_of, by = "Participant"), Study)
+large_studies <- study_sizes$Study[study_sizes$n >= min_study]
+study_of_row <- studies_of$Study[match(matrix_data$Participant, studies_of$Participant)]
+
+shared_measures <- tribble(
+  ~Kind,                              ~Effect,                         ~Label,
+  "The illusion's effect",            sensitivity_parameter,           "Drift: PSE",
+  "The illusion's effect",            "Drift: Strength (incongruent)", "Drift: Strength (incongruent)",
+  "The illusion's effect",            "PSE (difference)",              "Empirical PSE",
+  "How the participant responds",     "Drift: Baseline",               "Drift: Baseline",
+  "How the participant responds",     "Boundary: Baseline",            "Boundary: Baseline",
+  "How the participant responds",     "Non-Decision Time: Baseline",   "Non-Decision Time: Baseline"
+)
+shared_table <- pmap_dfr(shared_measures, \(Kind, Effect, Label) {
+  map_dfr(combn(present, 2, simplify = FALSE), \(p) {
+    a <- paste(illusion_codes[[p[1]]], Effect)
+    b <- paste(illusion_codes[[p[2]]], Effect)
+    is_parameter <- Effect %in% param_effects$Effect
+    controls <- as.vector(outer(illusion_codes[p], general_parameters, paste))
+    by_study <- map_dbl(large_studies, \(s) r_of(a, b, matrix_data[study_of_row == s, ]))
+    tibble(Kind, Measure = Label, Pair = paste(illusion_codes[p], collapse = "–"), r = r_of(a, b),
+           Corrected = if (is_parameter) r / sqrt(dvour_value(p[1], Effect) * dvour_value(p[2], Effect)) else NA_real_,
+           Partial = if (Effect %in% general_parameters) NA_real_ else partial_r(a, b, controls),
+           Study_min = min(by_study), Study_max = max(by_study))
+  })
+})
+
+shared_table |>
+  pivot_wider(names_from = Pair, values_from = c(r, Corrected, Partial, Study_min, Study_max),
+              names_glue = "{Pair}__{.value}", names_vary = "slowest") |>
+  gt(groupname_col = "Kind") |>
+  tab_header(title = "Is the illusion's effect shared by the illusions?",
+             subtitle = paste0("Correlation of each measure with itself between two illusions, ", nrow(matrix_data),
+                               " participants, centred within study and rank-normalised")) |>
+  tab_spanner_delim("__") |>
+  cols_label(ends_with("__r") ~ "r", ends_with("__Corrected") ~ "corrected", ends_with("__Partial") ~ "partial",
+             ends_with("__Study_min") ~ "studies, min", ends_with("__Study_max") ~ "max", Measure = "") |>
+  fmt_number(-c(Kind, Measure), decimals = 2) |>
+  data_color(-c(Kind, Measure), fn = cor_colour) |>
+  sub_missing() |>
+  tab_source_note(paste0("Corrected: divided by the square root of the product of the two D-vour (model parameters only). ",
+                         "Partial: with the general parameters of both illusions partialled out. Studies: the lowest and ",
+                         "the highest correlation among the ", length(large_studies), " studies of at least ", min_study,
+                         " participants (", paste(large_studies, collapse = ", "), ").")) |>
+  gt_style()
+```
+
+::: {.callout-note}
+**As of 2026-12-17**: the Illusion Game measures a sensitivity to each
+illusion that is something else than how the participant responds in general,
+and it is one sensitivity per illusion, not one shared by the three.
+
+- **The drift's PSE is the measure.** It is among the most reliable of the
+  participants' effects (D-vour .83 to .92). It agrees with the PSE read from
+  the errors without the model (r = .87 to .92), and as much once the general
+  parameters, the drift's baseline and the JND are partialled out (.90 to
+  .91). The two come from the same trials: this shows that the model's
+  estimate is the effect seen in the responses, not that a second measurement
+  confirms it.
+- **Little of it is response style.** The four general parameters account
+  for 17% and 18% of it on Müller-Lyer and Vertical-Horizontal, and 2% on
+  Ebbinghaus. Those of the two other illusions, which come from other fits,
+  account for nearly as much (14%, 12% and 2%): the link is one between
+  participants, not a trade-off within a fit. It is mostly with caution: the
+  more cautious participants are less moved by the Müller-Lyer and
+  Vertical-Horizontal illusions (r = −.36 and −.35 with the boundary of the
+  same illusion, −.32 and −.28 with those of the others), and not by the
+  Ebbinghaus one (−.05).
+- **The raw effect of the strength is not as clean.** On Müller-Lyer it
+  follows the drift's baseline (r = −.79): the participants whose evidence
+  builds up faster have it moved more by everything, the illusion included.
+  The score of the Müller-Lyer drift's dimension follows the baseline too
+  (−.87), and correlates .60 with the empirical PSE, where the scores of the
+  two other illusions correlate .86 and .87. Hence its name, Evidence
+  Strength (ML), and the drift's PSE as the sensitivity to that illusion.
+- **It is not shared.** The drift's PSE correlates .22 between Müller-Lyer
+  and Vertical-Horizontal, and .05 and .00 with Ebbinghaus (.25, .06 and .00
+  once corrected for the uncertainty of the estimates). The empirical PSE
+  gives the same (.25, −.03, −.04). In each of the five studies of at least
+  90 participants, the first is .17 to .26 and the two others −.18 to .14.
+  About half of the link between Müller-Lyer and Vertical-Horizontal is what
+  both share with the general parameters (.12 once these are partialled
+  out). By comparison, the boundary correlates .82 to .86 between illusions,
+  the non-decision time .61 to .65, and the drift's baseline .48 to .53,
+  though it is estimated less reliably than the PSE.
+- **Limits.** D-vour is the precision of an estimate within one session, not
+  its stability over time, which is not tested here. And three illusions, two
+  of them of the length of lines, cannot rule out families of illusions that
+  share a sensitivity.
 :::
 
 ## EGA per Illusion

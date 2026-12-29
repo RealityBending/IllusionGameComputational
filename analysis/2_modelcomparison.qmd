@@ -1528,6 +1528,281 @@ plot_best_model(preds_curves$Ebbinghaus, "Ebbinghaus")
 
 :::
 
+## Reading the Comparison
+
+Two questions that the comparison leaves open, for the interpretation in the
+paper (Study 1): what the starting point of DDM-5 stands for, and why the
+lognormal races predict better than DDM-5 on Vertical-Horizontal. Both are
+answered from the prediction files and the trials themselves.
+
+```{r}
+# The trials the models were fitted to, in the order of the fits: the pointwise
+# ELPD of the prediction files has one row per trial, without the trial's own
+# data. fit_model.R binds the same three files and keeps the rows of one
+# illusion, so the order is the files'. The counts of every (RT, Error) must be
+# the fit's, and trials with common RTs must be better predicted than those
+# with rare ones, which would not hold with the rows in another order.
+data_dir <- if (dir.exists("../data")) "../data/" else "data/"
+trials <- map_dfr(1:3, \(i) read.csv(paste0(data_dir, "illusion_part", i, ".csv"))) |>
+  mutate(Difference = abs(Illusion_Difference), Strength = Illusion_Strength)
+
+fitted_trials <- imap(preds, \(p, illusion) {
+  d <- filter(trials, Illusion_Type == illusion)
+  for (m in names(p)) {
+    observed <- arrange(p[[m]]$ppc$observed, RT, Error)
+    stopifnot(nrow(p[[m]]$loo$pointwise) == nrow(d),
+              isTRUE(all.equal(as.data.frame(count(d, RT, Error)), as.data.frame(observed),
+                               check.attributes = FALSE)))
+    d[[m]] <- unname(p[[m]]$loo$pointwise[, "elpd_loo"])
+    stopifnot(mean(d[[m]][d$RT > 0.4 & d$RT < 0.6]) > mean(d[[m]][d$RT > 1.5]) + 1)
+  }
+  d
+})
+
+illusion_names <- c(MullerLyer = "Müller-Lyer", VerticalHorizontal = "Vertical-Horizontal", Ebbinghaus = "Ebbinghaus")
+
+# One table style for this section
+fixed <- \(x, digits) sub("^-(0\\.?0*)$", "\\1", formatC(x, format = "f", digits = digits, big.mark = ","))
+plain_table <- function(tab, digits = 2, ...) {
+  tab |>
+    mutate(across(where(is.numeric), \(x) fixed(x, digits))) |>
+    tinytable::tt(...) |>
+    tinytable::style_tt(j = 2:ncol(tab), align = "r")
+}
+```
+
+### What the Starting Point of DDM-5 Does
+
+The boundaries are the correct response and the error, and the trials are
+interleaved, so a preference set before the stimulus cannot differ between
+conditions, and averages 0.5. Whatever moves the starting point with the
+stimulus comes after it. Here the starting point runs from 0 at the error
+boundary to 1 at the correct one, and the drift is positive towards the
+correct response, as in the paper's figures.
+
+The trials of the reliable subrange are cut into cells of similar stimuli (six
+levels of difficulty by ten of strength, without the trials at zero strength).
+In each cell:
+
+- **Errors against correct responses**: how much slower the errors are, in %
+  (negative: faster), from the mean of the log RTs, each participant's own mean
+  log RT taken out first, as the participants who make more errors are also
+  faster.
+- **The model's**: the same from the DDM's density at the population-level
+  parameters of the nearest stimulus, without the outlier process.
+- **With the starting point half-way**: the same with the starting point at 0.5
+  and every other parameter as estimated. It is not a refit, in which the
+  other parameters would adapt, but shows what the starting point does in this
+  one.
+
+```{r}
+# What a DDM predicts, from its density: the error rate, the median RT of
+# correct responses, and how much slower the errors are, in %
+ddm_outcomes <- function(v, a, z, t0, sv) {
+  time <- t0 + seq(0.005, 8, 0.005)
+  f <- \(b) rtdists::ddiffusion(time, b, a = a, v = v, t0 = t0, z = z * a, sv = sv, s = 1)
+  correct <- f("upper")
+  error <- f("lower")
+  log_mean <- \(d) sum(log(time) * d) / sum(d)
+  tibble(ER = sum(error) / sum(error + correct),
+         RT = time[which(cumsum(correct) / sum(correct) >= 0.5)[1]],
+         Slowdown = 100 * (exp(log_mean(error) - log_mean(correct)) - 1))
+}
+
+# The population-level parameters of a DDM at the grid point nearest to each stimulus
+ddm_parameters <- function(p, difference, strength) {
+  h <- restore_units(p$heatmaps, p$meta$illusion) |>
+    select(Illusion_Difference, Illusion_Strength, Parameter, Predicted) |>
+    pivot_wider(names_from = Parameter, values_from = Predicted)
+  scaled <- \(x, by) x / diff(range(by))
+  nearest <- map2_int(difference, strength, \(d, s) {
+    which.min(scaled(h$Illusion_Difference - d, h$Illusion_Difference)^2 +
+                scaled(h$Illusion_Strength - s, h$Illusion_Strength)^2)
+  })
+  h <- h[nearest, ]
+  tibble(v = -h$mu, a = h$boundary, z = 1 - h$bias, t0 = h$ndt,
+         sv = if ("sigmadrift" %in% names(h)) h$sigmadrift else 0)
+}
+
+start_cells <- imap_dfr(fitted_trials, \(d, illusion) {
+  cells <- d |>
+    mutate(.by = Participant, logRT = log(RT) - mean(log(RT))) |>
+    filter(in_plot_range(illusion, Difference, Strength), Strength != 0) |>
+    mutate(Difficulty_Bin = ntile(Difference, 6),
+           Strength_Bin = cut(Strength / max(abs(Strength)), seq(-1, 1, 0.2), include.lowest = TRUE)) |>
+    summarise(.by = c(Difficulty_Bin, Strength_Bin), Difference = mean(Difference), Strength = mean(Strength),
+              Trials = n(), Errors = sum(Error), ER_observed = mean(Error),
+              Slowdown_observed = 100 * (exp(mean(logRT[Error == 1]) - mean(logRT[Error == 0])) - 1))
+  ddm5 <- ddm_parameters(preds[[illusion]][["DDM-5"]], cells$Difference, cells$Strength)
+  ddm4 <- ddm_parameters(preds[[illusion]][["DDM-4"]], cells$Difference, cells$Strength)
+  bind_cols(cells, ddm5, transmute(ddm4, z4 = z),
+            rename_with(pmap_dfr(ddm5, ddm_outcomes), \(x) paste0(x, "_model")),
+            rename_with(pmap_dfr(mutate(ddm5, z = 0.5), ddm_outcomes), \(x) paste0(x, "_half"))) |>
+    mutate(Illusion = illusion_names[[illusion]],
+           Direction = ifelse(Strength < 0, "Congruent", "Incongruent"))
+})
+
+# Averages over the cells: by their trials, and for the speed of the errors by
+# their errors, of which a cell needs a few
+start_cells |>
+  summarise(.by = c(Illusion, Direction),
+            "Drift rate" = weighted.mean(v, Trials),
+            "Start, DDM-5" = weighted.mean(z, Trials),
+            "Start, DDM-4" = weighted.mean(z4, Trials),
+            across(c(Slowdown_observed, Slowdown_model, Slowdown_half),
+                   \(x) weighted.mean(x[Errors >= 20], Errors[Errors >= 20])),
+            across(c(RT_model, RT_half), \(x) 1000 * weighted.mean(x, Trials))) |>
+  arrange(match(Illusion, illusion_names), Direction) |>
+  mutate(across(starts_with(c("Slowdown", "RT")), \(x) fixed(x, 0))) |>
+  rename("Errors slower by (%), observed" = Slowdown_observed, "same, DDM-5" = Slowdown_model,
+         "same, start half-way" = Slowdown_half, "Median correct RT (ms), DDM-5" = RT_model,
+         "RT, start half-way" = RT_half) |>
+  plain_table()
+```
+
+```{r}
+# How the starting point goes with the drift (every cell), and with the speed
+# of the errors observed (cells with at least 100 errors and 100 correct
+# responses). Spearman's: the drift levels off.
+rho <- \(x, y) cor(x, y, method = "spearman")
+start_cells |>
+  mutate(Enough = Errors >= 100 & Trials - Errors >= 100) |>
+  summarise(.by = Illusion, Cells = as.character(n()),
+            "DDM-5 start and drift" = rho(z, v),
+            "Cells with enough errors" = as.character(sum(Enough)),
+            "DDM-4 start and speed of errors" = rho(z4[Enough], Slowdown_observed[Enough]),
+            "DDM-5 start and speed of errors" = rho(z[Enough], Slowdown_observed[Enough]),
+            "Predicted and observed speed of errors" = cor(Slowdown_model[Enough], Slowdown_observed[Enough])) |>
+  plain_table()
+```
+
+As of 2026-12-29: the starting point of DDM-5 runs against the drift, on every
+illusion: the stronger the drift towards the correct response, the closer to
+the error boundary the process starts. It is not a pull of the illusion, which
+would go with the drift. It makes up for the variability of the drift, which by
+itself makes the errors slower than the correct responses: with the starting
+point half-way, the errors of congruent trials would be 65 to 149% slower than
+the correct responses, while they are about as fast (-7 to +8%), as DDM-5
+predicts with the starting point it estimates. DDM-4 has no drift variability to
+make up for, so its starting point follows the speed of the errors itself:
+above 0.5 where errors are the slower responses and below where they are the
+faster ones. This is why the two models disagree on its direction.
+
+### Why the Lognormal Races Win on Vertical-Horizontal
+
+The difference in ELPD from DDM-5 is a sum over trials, so it can be split.
+First by response, for every race model. †: the fit did not converge.
+
+```{r}
+unconverged <- list(MullerLyer = c("LNR-6", "RDM-5", "LBA"), VerticalHorizontal = c("RDM-5", "LBA"),
+                    Ebbinghaus = c("LNR", "LNR-6", "LBA"))
+sum_se <- \(x) paste0(formatC(sum(x), format = "f", digits = 0, big.mark = ",", flag = "+"), " ± ",
+                      formatC(sqrt(length(x)) * sd(x), format = "f", digits = 0))
+imap_dfr(fitted_trials, \(d, illusion) {
+  map_dfr(intersect(c("LNR", "LNR-6", "RDM", "RDM-5", "LBA"), names(d)), \(m) {
+    y <- d[[m]] - d[["DDM-5"]]
+    tibble(Illusion = illusion_names[[illusion]],
+           Model = paste0(m, if (m %in% unconverged[[illusion]]) "†"),
+           "All trials" = sum_se(y), "Correct responses" = sum_se(y[d$Error == 0]),
+           Errors = sum_se(y[d$Error == 1]),
+           "Errors, congruent" = sum_se(y[d$Error == 1 & d$Strength < 0]),
+           "Errors, incongruent" = sum_se(y[d$Error == 1 & d$Strength > 0]))
+  })
+}) |>
+  plain_table()
+```
+
+Then by how often the participants err in the condition: LNR minus DDM-5 per
+100 trials, in cells of similar stimuli grouped by their error rate. Ebbinghaus
+only has the share of trials, since LNR did not converge there.
+
+```{r}
+error_breaks <- c(0, 0.02, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 1)
+# Cells of similar stimuli, and the error rate of each
+add_cells <- function(d, n_difference = 8, n_strength = 16, breaks = error_breaks) {
+  d |>
+    mutate(Cell = paste(ntile(Difference, n_difference), ntile(Strength, n_strength))) |>
+    mutate(.by = Cell, Cell_ER = mean(Error)) |>
+    mutate(Bin = cut(Cell_ER, breaks, include.lowest = TRUE))
+}
+by_error_rate <- imap_dfr(fitted_trials, \(d, illusion) {
+  d <- mutate(add_cells(d), y = 100 * (LNR - `DDM-5`))
+  if ("LNR" %in% unconverged[[illusion]]) d$y <- NA_real_
+  summarise(d, .by = Bin, Illusion = illusion_names[[illusion]], Share = 100 * n() / nrow(d), All = mean(y),
+            Correct = mean(y[Error == 0]), Errors = mean(y[Error == 1]))
+})
+by_error_rate |>
+  arrange(match(Illusion, illusion_names), Bin) |>
+  mutate(Bin = as.character(Bin)) |>
+  select(Illusion, "Error rate of the condition" = Bin, "Trials (%)" = Share, "All trials" = All,
+         "Correct responses" = Correct, Errors) |>
+  plain_table(digits = 1)
+```
+
+How much of the gap between Müller-Lyer and Vertical-Horizontal is the mix of
+conditions? The mean difference per trial of one illusion is recomputed with
+the shares of the other, and the part due to the mix is averaged over the two
+ways of doing it. The rest is a difference between trials of the same error
+rate. Three groupings of the stimuli, as the split depends on them.
+
+```{r}
+mix_effect <- function(model, n_difference, n_strength, breaks) {
+  w <- map(fitted_trials[c("MullerLyer", "VerticalHorizontal")], \(d) {
+    add_cells(d, n_difference, n_strength, breaks) |>
+      mutate(y = .data[[model]] - `DDM-5`) |>
+      summarise(.by = Bin, Share = n() / nrow(d), Mean = mean(y))
+  }) |>
+    (\(x) full_join(x[[1]], x[[2]], by = "Bin", suffix = c("_ml", "_vh")))() |>
+    mutate(across(-Bin, \(x) replace_na(x, 0)))
+  ml <- sum(w$Share_ml * w$Mean_ml)
+  vh <- sum(w$Share_vh * w$Mean_vh)
+  ml_as_vh <- sum(w$Share_vh * w$Mean_ml)
+  vh_as_ml <- sum(w$Share_ml * w$Mean_vh)
+  tibble(Model = model, Grouping = paste0(n_difference, " x ", n_strength, " stimuli, ", length(breaks) - 1, " error rates"),
+         "Müller-Lyer" = 100 * ml, "with the other's mix" = 100 * ml_as_vh, "Vertical-Horizontal" = 100 * vh,
+         "with the other's mix " = 100 * vh_as_ml,
+         "Share of the gap due to the mix (%)" = 100 * ((ml_as_vh - ml) + (vh - vh_as_ml)) / 2 / (vh - ml))
+}
+bind_rows(mix_effect("LNR", 8, 16, error_breaks), mix_effect("LNR", 6, 10, error_breaks),
+          mix_effect("LNR", 10, 20, seq(0, 1, 0.05))) |>
+  plain_table()
+```
+
+What is wrong with DDM-5's errors: the share of the responses slower than
+1.5 s, observed and predicted (posterior predictive check).
+
+```{r}
+imap_dfr(preds, \(p, illusion) {
+  slow <- \(d, x, n) 100 * sum(d[[n]][d[[x]] >= 1.5 - 1e-8]) / sum(d[[n]])
+  observed <- p[["DDM-5"]]$ppc$observed
+  bind_rows(
+    tibble(Model = "Observed", Correct = slow(filter(observed, Error == 0), "RT", "n"),
+           Errors = slow(filter(observed, Error == 1), "RT", "n")),
+    map_dfr(c("DDM-5", "LNR", "LNR-6"), \(m) {
+      counts <- mutate(p[[m]]$ppc$predicted$counts, RT = Bin * p[[m]]$ppc$predicted$bin)
+      tibble(Model = paste0(m, if (m %in% unconverged[[illusion]]) "†"),
+             Correct = slow(filter(counts, Response == 0), "RT", "n"),
+             Errors = slow(filter(counts, Response == 1), "RT", "n"))
+    })
+  ) |>
+    mutate(Illusion = illusion_names[[illusion]], .before = 1)
+}) |>
+  plain_table(digits = 1)
+```
+
+As of 2026-12-29: four fifths of the advantage of LNR on Vertical-Horizontal
+comes from the errors, a fifth of the trials, and nearly all of that from the
+errors of incongruent trials. Every race model predicts these errors better
+than DDM-5, which expects too many slow ones, on all illusions. The errors
+weigh more on Vertical-Horizontal because its error rate rises more gradually:
+47% of its trials are in conditions with 5 to 70% of errors, where LNR has the
+advantage, against 28% on Müller-Lyer, which has twice as many trials in
+conditions almost without errors, where DDM-5 has it. That mix explains 29 to
+43% of the gap between the two illusions. The rest, a better prediction by LNR at
+the same error rate, has no explanation here. Ebbinghaus has as many trials at
+intermediate error rates (49%), but LNR and LNR-6 did not converge there, so
+"on Vertical-Horizontal only" is a contrast with Müller-Lyer alone.
+
 ## Figures for the Paper
 
 The figures of Study 1 in `paper/manuscript.qmd`, saved to `paper/figures/`.

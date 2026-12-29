@@ -76,7 +76,8 @@ linear_files <- c(
 # strength of the untransformed model; the best and the Weber's-law variants
 # of each illusion follow, then √Difference with |S| (`lin_ddm5sqrtd`, submitted
 # 2026-12-16) on Ebbinghaus (12250132), which separates the two
-# transformations of its best variant, and on Müller-Lyer (12250140). It is
+# transformations of its best variant, and on Müller-Lyer (12250140), both
+# combined and predicted 2026-12-18 (12408135-8). It is
 # Vertical-Horizontal's best variant already, so with them the three codings
 # of the difference with |S| are compared on every illusion. A variant whose
 # file is not there yet is left out.
@@ -90,12 +91,16 @@ variant_files <- imap(illusions, \(label, ill) {
   f[file.exists(f)]
 })
 
-# The coding retained on every illusion, Weber's law with |S| (the user's
-# choice, 2026-12-16, after "The Codings Compared"): the linear model of the
-# figure of the approximation and of the paper, and the one 4_reliability.qmd
-# reads.
+# The coding retained for each illusion (the user's choice, 2026-12-19, after
+# "The Codings Compared"): Weber's law, log(1 + Difference) with |S|, on
+# Müller-Lyer and Vertical-Horizontal, and √Difference with |S| on Ebbinghaus
+# (Weber's law on all three from 2026-12-16). The linear model of the figure
+# of the approximation and of the paper; 4_reliability.qmd reads the same
+# (its `linear_model`).
+retained_models <- c(MullerLyer = "lin_ddm5weber", VerticalHorizontal = "lin_ddm5weber",
+                     Ebbinghaus = "lin_ddm5sqrtd")
 retained_files <- imap_chr(illusions, \(label, ill) {
-  paste0(stanli_path, "predictions/lin_ddm5weber_", tolower(ill), "_", ill, ".rds")
+  paste0(stanli_path, "predictions/", retained_models[[ill]], "_", tolower(ill), "_", ill, ".rds")
 })
 
 # The trials, as fit_model.R reads them (it takes them from GitHub, which is
@@ -569,9 +574,11 @@ linearity_codings |>
 The two predictors are physical quantities, whose perceived magnitude need not
 be proportional to them, and need not scale in the same way from one illusion
 to another. The difference is a Weber fraction in all three illusions: the
-size of the larger target relative to the smaller, minus 1 (*Pyllusion*,
-`(1 + difference) * size_min`), of the lengths of the lines in Müller-Lyer and
-Vertical-Horizontal and of the diameters of the inner circles in Ebbinghaus.
+size of the larger target relative to the smaller, minus 1. In Müller-Lyer
+and Vertical-Horizontal it is of the lengths of the lines (*Pyllusion*,
+`(1 + difference) * size_min`), in Ebbinghaus of the areas of the inner
+circles: their diameters differ by `sqrt(1 + difference)`
+(`_delboeuf_parameters_sizeinner()`, in every release of *Pyllusion*).
 The strength is an angle in Müller-Lyer (of the fins) and Vertical-Horizontal
 (of the rotation of one line towards the vertical), and the size of the
 surrounding circles relative to the target in Ebbinghaus.
@@ -940,7 +947,12 @@ coloured cells. Every fit is 8 chains of 1,000 draws after 1,000 of warmup
 others was refitted before its model was combined (shard 4 of √|S| on
 Müller-Lyer, and shard 1 of Müller-Lyer's best coding, whose second chain
 took steps about half the others' and diverged on a fifth of its
-iterations), so none of these mixes in a stray mode.
+iterations), so none of these mixes in a stray mode. In each √Difference fit
+(2026-12-18), one chain took nearly every iteration to the maximum tree
+depth (the 12.5% of the "At max treedepth" column): on Müller-Lyer with steps
+a fifth of the others', on Ebbinghaus with steps of the same size. Both were
+kept, since both reached the same lp__ as the other seven chains, and they
+diverged on no more than 0.1% of their iterations.
 
 | | satisfactory | acceptable | poor |
 |---|---|---|---|
@@ -1017,9 +1029,10 @@ grades |>
 
 In every fit the 8 chains sit in one mode: their mean lp__ lie within 39 to
 74 of each other, for a within-chain SD of about 240, and R-hat of lp__ is at
-most 1.013. Six of the ten fits are graded poor: R-hat above 1.05 for the
-participants' SD of one slope, and, in all but Müller-Lyer's Weber's-law
-coding, a minimum population bulk ESS under 100.
+most 1.013. Seven of the twelve fits are graded poor: R-hat above 1.05 for
+the participants' SD of one slope, and, in all but Müller-Lyer's Weber's-law
+coding and Ebbinghaus's √Difference coding, a minimum population bulk ESS
+under 100.
 
 - Vertical-Horizontal's untransformed fit (2026-12-10): R-hat 1.09 for the
   SD of the starting point's difficulty × strength slope, and a bulk ESS of
@@ -1038,6 +1051,9 @@ coding, a minimum population bulk ESS under 100.
 - Ebbinghaus's Weber's-law coding (2026-12-12), only just: R-hat 1.055 for
   the SD of the drift's difficulty × strength slope, and a bulk ESS of 96,
   with 18 above 1.01.
+- Ebbinghaus's √Difference coding (2026-12-18), only just: R-hat 1.058 for
+  the SD of the starting point's strength slope, with 16 above 1.01. Its
+  bulk ESS is 106.
 
 Their population-level curves are read below like the others', but those
 SDs, and the participants' slopes they govern, mix slowly.
@@ -1092,10 +1108,40 @@ elpd_table |>
 ```
 
 The Weber's-law coding, log(1 + Difference) with |Strength|, predicts the
-trials best on all three illusions, and is ahead of the untransformed model
-by a clear margin on each: 219 on Müller-Lyer (SE 16), 127 on
-Vertical-Horizontal (SE 19) and 309 on Ebbinghaus (SE 18). It is the coding
-retained, the same on every illusion (2026-12-16).
+trials best on Müller-Lyer and Vertical-Horizontal, and √Difference with
+|Strength| on Ebbinghaus. The Weber's-law coding is ahead of the
+untransformed model by a clear margin on every illusion: 219 on Müller-Lyer
+(SE 16), 127 on Vertical-Horizontal (SE 19) and 309 on Ebbinghaus (SE 18).
+The codings retained (2026-12-19) are the best of each illusion: the
+Weber's-law coding on Müller-Lyer and Vertical-Horizontal, and √Difference
+with |Strength| on Ebbinghaus (the Weber's-law coding on all three from
+2026-12-16, before the √Difference fits were in). The model is the same on
+every illusion, term for term; only the scaling of Ebbinghaus's difference
+differs. That illusion is also the only one whose difference is not a
+length: Pyllusion defines it on the circles' area, the larger inner circle
+having √(1 + d) times the diameter of the smaller, where the lines of the
+other two differ in length by a factor 1 + d. This allows the coding to
+differ, but does not predict the square root: under Weber's law, an area
+ratio and a diameter ratio give the same coding once rescaled. The choice
+rests on the data. The R² on DDM-5's surfaces (above) had also chosen the
+square root of Ebbinghaus's difference (with √|S|), and the ELPD gives it
+the lead with |S|.
+
+√Difference with |Strength| leaves the strength as it is, like the
+Weber's-law coding, and takes the square root of the difference instead of
+log(1 + Difference). With it, the three codings of the difference (raw,
+square root, log(1 + Difference)) with |Strength| are compared on every
+illusion.
+
+- On Ebbinghaus (2026-12-18), it is 243 ahead of the Weber's-law coding
+  (SE 30), and 553 ahead of the untransformed model (SE 40). The rows with a
+  poor Pareto k do not make the difference: without the rows above 0.7 in
+  either fit, it is 329 ahead of the Weber's-law coding (SE 25).
+- On Müller-Lyer (2026-12-18), it is 53 behind the Weber's-law coding
+  (SE 29), which does not separate them (20 without the rows above 0.7,
+  SE 26), and 166 ahead of the untransformed model (SE 40).
+- On Vertical-Horizontal, it is the best coding by R², and is in the next
+  list.
 
 The codings chosen above because they approximated DDM-5's surfaces best do
 not predict the trials best on any illusion.
@@ -1109,8 +1155,10 @@ not predict the trials best on any illusion.
   Weber's-law coding rests on the rows with a poor Pareto k, though: without
   the rows above 0.7 in either fit, it is 25 (SE 28). The gap between the
   Weber's-law coding and the untransformed model does not (158, SE 9).
-- On Ebbinghaus, √Difference with √|Strength| is 1,746 behind (SE 69), and
-  far behind the untransformed model too.
+- On Ebbinghaus, √Difference with √|Strength| is last, 1,990 behind
+  √Difference with |Strength| (SE 65), and 1,746 behind the Weber's-law
+  coding (SE 69). The square root of the strength costs it all of that: the
+  square root of the difference alone predicts the trials best there.
 
 ## The Linear Approximation
 
@@ -1122,9 +1170,11 @@ are population-level predictions at the same points (`compute_curves()` in
 `server/predictions.R`), the linear model's at the centre of each study's ISI
 window. With strength coded as its absolute value and its side, the linear
 model's curves are two half-lines, one per side, which meet at zero strength.
-All three are the full fits of the coding retained, log(1 + Difference) with
-|Strength| (`server/AGENT.md` §6.19; the untransformed models' until
-2026-12-16).
+All three are the full fits of the coding retained: log(1 + Difference) with
+|Strength| on Müller-Lyer and Vertical-Horizontal, √Difference with
+|Strength| on Ebbinghaus (`server/AGENT.md` §6.19; since 2026-12-19, the
+Weber's-law coding on all three from 2026-12-16, the untransformed models'
+before).
 
 Each illusion is drawn over its reliable predictor space: DDM-5 over all of
 it, and a linear model over the range it was fitted on, so that a model fitted
@@ -1317,12 +1367,13 @@ variant_curves <- imap_dfr(linear_fits, \(fits, ill) {
 ```
 
 ```{r}
-#| fig-width: 7.2
+#| fig-width: 8.6
 #| fig-height: 8.5
 #| warning: false
 
 # One figure per illusion, in the order of the illusions, so that each
-# coding's name fits above its column
+# coding's name fits above its column (8.6 in wide for Müller-Lyer's five
+# columns: at 7.2, "log(1 + Difference)" was clipped)
 if (nrow(variant_curves) > 0) {
   for (ill in intersect(names(illusions), variant_curves$Illusion_Type)) {
     variant_curves |>
@@ -1353,7 +1404,11 @@ trials as well as the untransformed model, and better than √|S| alone (see
 |S| (2026-12-16), has no cusp. It keeps the untransformed model's V at zero
 strength in the hard levels' drift variability and boundary, and its curves
 are close to the untransformed model's throughout. It predicts the trials
-best.
+best. √Difference with |S| (2026-12-18) draws much the same curves as the
+Weber's-law coding, with no cusp, except at the incongruent edge, where its
+hardest level's drift falls further below DDM-5's, and its drift variability
+and boundary rise above DDM-5's, more than in the Weber's-law coding. It
+predicts the trials about as well as the Weber's-law coding.
 
 On Vertical-Horizontal, no coding transforms strength, so none has a cusp,
 and the three draw similar curves. √Difference (2026-12-15) brings the
@@ -1369,11 +1424,13 @@ every level. At zero strength, every level's drift variability peaks, and
 the easy levels' boundary with it, where DDM-5's curves run smoothly through.
 The hard levels' non-decision time peaks there too. On the congruent side,
 its drift variability stays well under DDM-5's. Its starting point sits flat
-at about 0.3, where DDM-5's falls to 0.2 at the congruent end. Of the three
+at about 0.3, where DDM-5's falls to 0.2 at the congruent end. Of the four
 codings, it predicts the trials worst by far. The Weber's-law coding,
 log(1 + Difference) with |S|, keeps the untransformed model's straight
 half-lines, with no cusp, and its curves are close to the untransformed
-model's. It predicts the trials best.
+model's. √Difference with |S| (2026-12-18), the last column, draws curves
+close to the Weber's-law coding's, also with no cusp, and predicts the trials
+best.
 
 ## The Effect of the Interval Before the Stimulus
 
@@ -1558,9 +1615,10 @@ save_figure <- function(plot, name, width, height) {
 DDM-5 (Study 1) and the linear models over it (Study 2), the figure that links
 the two studies. In the manuscript in the place of Study 1's figure of DDM-5
 (`study1_ddm5.png`, deleted 2026-11-25), as `@fig-study1-ddm5`. Its linear
-curves are the full fits of the coding retained, log(1 + Difference) with
-|Strength|, on all three illusions (since 2026-12-16; the untransformed
-models' before).
+curves are the full fits of the coding retained: log(1 + Difference) with
+|Strength| on Müller-Lyer and Vertical-Horizontal, √Difference with
+|Strength| on Ebbinghaus (since 2026-12-19; the Weber's-law coding on all
+three from 2026-12-16, the untransformed models' before).
 
 ```{r}
 #| fig-width: 7.2

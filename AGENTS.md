@@ -128,7 +128,12 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   drawn for the paper. The old `3_analysis.qmd` (`4_analysis.qmd` from
   2026-11-24) is `old.qmd` in the working tree since 2026-11-25.
 - **`4_reliability.qmd` does not load fits either.** It reads, from the
-  prediction file of the best linear model of each illusion, the
+  prediction file of the best linear model of each illusion (since
+  2026-12-19, the user's choice: log(1 + Difference) with |Strength| on
+  Müller-Lyer and Vertical-Horizontal, √Difference with |Strength| on
+  Ebbinghaus, whose difference Pyllusion defines on the circles' area;
+  `linear_model` in the qmd, `retained_models` in `3_linearmodels.qmd`;
+  log(1 + Difference) on all three from 2026-12-16), the
   participants' effects that `compute_grouplevel()` (`analysis/server/predictions.R`)
   summarises on the cluster from the draws. Those are the raw random effects,
   and interpretable combinations of them: each parameter's baseline,
@@ -170,9 +175,9 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   stronger their partial correlation, so that the Ebbinghaus sensitivity
   stands apart and Response Caution sits between the Müller-Lyer and
   Vertical-Horizontal sensitivities; one family of colours per higher-order
-  dimension, one step of it per lower-order dimension; saved as
-  `paper/figures/study2_structure.png` since 2026-12-17, without a legend,
-  which the paper's caption replaces, and at the height its layout needs;
+  dimension, one step of it per lower-order dimension; without a legend;
+  the paper's figure from 2026-12-17 to 2026-12-18, and kept in the script
+  only since, see "The paper's structure figure" below;
   the line from a lower-order dimension's box to its parameters is as wide
   as its loading on its higher-order dimension, on the scale of the edges,
   and dashed when negative, the loadings being in a table of their own,
@@ -191,41 +196,132 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   Starting Point, L3 Drift (VH))"), not by their numbers only, so that a
   name cannot follow a number to another dimension. **Seven lower-order
   dimensions and two higher-order ones since the change of the redundant
-  parameters** (2026-12-17): L1 Illusion Sensitivity (ML), L2 Response
+  parameters** (2026-12-17): L1 Evidence Strength (ML), L2 Response
   Caution and L3 Illusion Sensitivity (VH) in H1 Careful Responding; L4
-  Attentional Lapses, L5 Sensorimotor Latency, L6 Evidence Fluctuation and
-  L7 Illusion Sensitivity (Ebb) in H2 Encoding Precision. Each illusion's
-  sensitivity is its drift: baseline, the strength's effects and the PSE.
+  Response Lapses, L5 Sensorimotor Latency, L6 Evidence Fluctuation and
+  L7 Illusion Sensitivity (Ebb) in H2 Attentive Responding. Each illusion's
+  drift is one dimension: baseline, the strength's effects and the PSE.
   Until then there were eight and three: the ML drift's baseline and
   difficulty were "Perceptual Efficiency (ML)", a dimension of their own
-  (one variable twice), and made "Evidence Strength (ML)" with the ML
-  sensitivity; notes from before use those names and other numbers (L1 to
-  L8, H1 to H3, Encoding Precision being H3). The two higher-order names
-  were carried over by Claude, as their dimensions hold what they held, not
-  chosen anew by the user. **"Encoding Precision"** (the user, 2026-12-17):
-  "encoding" places it before the decision, where the long non-decision time
-  sits, its strongest part (loading 0.56, against -0.32 for Attentional
-  Lapses and -0.27 for the drift variability). The name does not say that
-  the time is long, so the text that defines it must. It was "Perceptual
-  Precision", which said nothing of the time, and before that "Slow,
-  Consistent Processing", too close to Careful Responding: it is slower but
-  hardly more cautious (r = .20 with Response Caution), with finer JND and
-  fewer lapses.
+  (one variable twice), and made a higher-order dimension with the rest of
+  the ML drift; notes from before use those names and other numbers (L1 to
+  L8, H1 to H3, with "Encoding Precision" as H3).
+  **The names, set by the user on 2026-12-17 after a check of what each
+  score goes with** (the qmd's "Does the Illusion Game Measure Illusion
+  Sensitivity?" and "The Dimensions and the Response Times"):
+  **L1 is "Evidence Strength (ML)", not "Illusion Sensitivity (ML)"**: its
+  score follows the ML drift's baseline (r −.87) far more than the illusion
+  (.60 with the empirical PSE, against .86 and .87 for the VH and Ebb
+  scores), as the raw strength slope does on ML (−.79 with the baseline:
+  participants whose evidence builds up faster have it moved more by
+  everything). **H2 is "Attentive Responding"**, no longer "Encoding
+  Precision" (before that "Perceptual Precision" and "Slow, Consistent
+  Processing"): the model cannot tell encoding from executing the response,
+  and the score follows how late a participant's fastest responses are (.70
+  with the 5th percentile of RT) and how few are premature (−.59 with the
+  share under 300 ms), more than their usual speed (.45 with the median),
+  with finer JND and fewer errors where the illusion helps; its loadings are
+  0.56 for the non-decision time, −0.33 for the lapses and −0.27 for the
+  drift variability, and it correlates .21 with Response Caution. **L4 is
+  "Response Lapses"** (the user, 2026-12-17; "Attentional Lapses" until
+  then, as notes from before call it, and "Fast Guessing" turned down; the
+  score does not say why a participant lapses): its
+  score goes with the share of responses under 300 ms (.75), which are at
+  chance (49% errors) and faster than the non-decision time, so they are
+  not guesses made after looking at the stimulus but responses that do not
+  come from it. **H1 keeps "Careful Responding"**; it is mostly Response
+  Caution again (r = .91).
+  **The sensitivity to an illusion is its drift's PSE** (the same section;
+  written up as a commented draft in `paper/manuscript.qmd`, Study 2, "Does
+  the Illusion Game measure illusion sensitivity?", which the user wants in
+  the Results as an important point). It is distinct from response style:
+  D-vour .83 to .92, r .87 to .92 with the empirical PSE (.90 to .91 once
+  the general parameters, the drift's baseline and the JND are partialled
+  out), and the boundary, NDT, outliers and drift variability account for
+  17%, 18% and 2% of it (14%, 12%, 2% when taken from the other illusions'
+  fits, so not a trade-off within a fit; mostly caution, r −.35 on ML and VH,
+  −.05 on Ebb). It is not shared: .22 ML–VH, .05 and .00 with Ebb (.25 at
+  most once corrected by D-vour; .17 to .26 and −.18 to .14 in each of the
+  five studies of 90 or more), against .82 to .86 for the boundary. Do not
+  present a dimension score as "illusion sensitivity" on ML, and do not
+  speak of a general illusion sensitivity on these three illusions.
+  **The paper's structure figure is the map, not the EGA graph** (the
+  user, 2026-12-18; "The Structure, as a Map" in the qmd, saved as
+  `paper/figures/study2_structure.png`). The user found that the
+  hierarchical EGA forces dimensions into higher-order ones they are
+  unrelated to. The map has the seven lower-order dimensions as rings of
+  parameters and no higher order. Its lines are plain correlations (not the
+  GLASSO's partial ones), grey when positive, red when negative, both solid:
+  between the parameters of a dimension, and between two dimensions' scores
+  from |r| = .20 (`map_link_min`), with the coefficient written along the
+  link, on a wider scale than the parameters' lines. The six links are a
+  chain: Evidence Strength (ML) – Response Caution (−.42) – Response Lapses
+  (−.37) – Sensorimotor Latency (−.32) – Evidence Fluctuation (−.26), with
+  Illusion Sensitivity (VH) on caution (−.38) and on the lapses (.22); the
+  fifteen other pairs are at .15 or less, and the Ebbinghaus sensitivity has
+  none. Each link has the same sign in every study of 90 or more. The three
+  drift dimensions are petals around their baselines, which sit together in
+  a dashed circle captioned "The baseline drift rate is shared by the three
+  illusions": the drift's baseline correlates .48 to .53 between illusions
+  (.43 to .59 in each study of 90 or more), more than the outlier proportion
+  or the drift variability, but the EGA can only give each baseline to its
+  own illusion's drift. A factor analysis (`psych::fa()`, eight factors,
+  oblimin, live in the same section) finds the seven dimensions again
+  (factor scores r .90 to 1.00 with theirs) and makes an eighth factor of
+  the VH and Ebb baselines (.52, .40; ML .30). The colours are the kind of
+  dimension, with a key in the figure: warm for "Drift rate parameters,
+  which cluster by illusion", blue for "Other model parameters, which
+  cluster by type" (the user's wording; not "drift-related": the drift
+  variability clusters by type). They are the two families of the EGA graph,
+  where they mean the two higher-order dimensions, and which keeps them. The
+  matrix's frames and `5_correlates.qmd` have the map's colours since
+  2026-12-18 (`map_colours`, saved as `Lower_Colour` in the rds). A
+  higher-order dimension has no colour in the map and keeps its colour of
+  the EGA graph there (`higher_colours`, `Higher_Colour` in the rds: blue
+  for Careful Responding, orange for Attentive Responding; the user,
+  2026-12-18, over a grey), although that orange is also the map's for
+  Illusion Sensitivity (VH), and Attentive Responding's own dimensions are
+  blue. That colour is for the matrix's frames only: the paper figure of
+  `5_correlates.qmd` follows the map (the user, 2026-12-18). Its rows are
+  grouped as the map is (`Map_Kind` in the rds): the three drift rate
+  dimensions, then the four of the other parameters, each with its colour
+  in the map as a chip; then the PSEs and the JNDs. **The two higher-order
+  dimensions are no longer in that figure** (the user, 2026-12-18; until
+  then each stood above its lower-order ones): each higher-order score is
+  an exact weighted sum of the lower-order scores (R² = 1), so its
+  correlations with the traits are given by theirs, and it is no more
+  interpretable. Attentive Responding reached a little further than its
+  parts (.15 with Honesty-Humility, against .10 to .12), and only one of
+  the seven higher-order correlations with evidence had no counterpart
+  among its own lower-order dimensions (Attentive Responding with Negative
+  Affect, −.07); the script computes both. The full matrix of
+  `5_correlates.qmd` keeps the higher-order scores. The figure now has 143
+  correlations, 39 with BF₁₀ > 3, the largest .12. The dimensions are named
+  there as in the map, without their numbers (L1, ...). The matrix's
+  clusters with no dimension's score are "Other clusters" in its legend
+  (the user found "No dimension score" confusing, 2026-12-18). The
+  nodes are named in words (ML Incongruent, VH Boundary, Ebb Start point:
+  Incongruent, ...), not by the acronyms of the EGA graph, which the user
+  found hard to read. The dimensions are placed by hand (`map_layout`, keyed
+  by their automatic labels), and the chunk stops if the EGA returns others.
+  The Ebbinghaus drift has three parameters where the two others have four:
+  the redundancy rule also removes its difficulty × strength (congruent),
+  r = .972 with the strength when incongruent (.953 under log(1 + Difference)).
   **The higher order is the fragile part, and should not be leaned on.**
-  Attentional Lapses and Illusion Sensitivity (Ebb) have no settled place in
+  Response Lapses and Illusion Sensitivity (Ebb) have no settled place in
   it: the lapses are in Careful Responding under Spearman's ρ, the
   Ebbinghaus sensitivity under Pearson's r on the raw values, and both are in
-  Encoding Precision with rank-normalised Pearson (their higher-order item
-  stability .89 and .74; the five others keep theirs under every choice, at
-  1.00). The lapses load on both (-.20, -.32), the Ebbinghaus sensitivity on
+  Attentive Responding with rank-normalised Pearson (their higher-order item
+  stability .93 and .78; the five others keep theirs under every choice, at
+  1.00). The lapses load on both (-.20, -.33), the Ebbinghaus sensitivity on
   neither (|.04|). Louvain now ends in one partition in every run, but its
   modularity is .15, and the higher order fits no better than the seven
-  dimensions alone (TEFI -27.74 against -27.70). Checked outside the script
+  dimensions alone (TEFI -27.77 against -27.68). Checked outside the script
   (2026-12-17): the lower order is found again by walktrap and by an EFA
   (adjusted Rand index .88 and .80) and by the hierarchical EGA of each of
   the four larger studies alone (.73 to 1.00), while the higher order of
   these studies moves the same two dimensions; what holds everywhere is ML
-  sensitivity with low caution, and NDT with low drift variability. A CFA is
+  evidence strength with low caution, and NDT with low drift variability. A CFA is
   of no use on these variables: their correlation matrix is nearly singular
   (several are functions of the same random effects of one fit), which
   ruins its fit indices whatever the model. `louvain_consensus =
@@ -264,10 +360,10 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   kept only to show that every BF₁₀ > 3 is also FDR-significant. Its
   "Sensitivity to the Correlation" section redoes every correlation under
   Spearman's ρ (Bayes factor on the ranks) and raw Pearson, each with its own
-  dimension scores: 137 and 140 of the 154 BF₁₀ > 3 hold (of 825
-  correlations, since the seven lower-order and two higher-order dimensions
-  of 2026-12-17), one opposite
-  evidence each. For Spearman's ρ, do not use the `correlation` package's
+  dimension scores: 140 and 139 of the 153 BF₁₀ > 3 hold (of 825
+  correlations, since the √Difference coding of Ebbinghaus, 2026-12-19), and
+  none has the opposite evidence (137 and 140 of 154, one opposite evidence
+  each, with log(1 + Difference) on Ebbinghaus). For Spearman's ρ, do not use the `correlation` package's
   Bayesian Spearman: it ranks with signs kept (`ranktransform(sign = TRUE)`),
   which is not Spearman's ranking on these centred variables (ρ off by up to
   .01). It reads
@@ -299,12 +395,13 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   the rds (`error_rates`, not in the matrix). The answer: the 2023 scores
   (random slopes of errors on incongruent strength) measure the precision
   of the responses (r −.66 to −.75 with the congruent error rate, −.57 to
-  −.74 with the JND, .15/−.09/.10 with the model's sensitivity), and their
+  −.74 with the JND, −.18/−.25/.07 with the model's sensitivity, which is
+  the drift's PSE on each illusion since 2026-12-17), and their
   Psychoticism correlations (reproduced: ML −.22, VH −.19, Factor i −.17)
   vanish once those two are partialled out; the 2026 index (incongruent
   error rate) is the illusion's effect, which Psychoticism does not go with
-  on ML and VH; Psychoticism goes with coarser JND and lower Encoding
-  Precision; Ebbinghaus is the exception, positive (more illusion errors).
+  on ML and VH; Psychoticism goes with coarser JND and lower Attentive
+  Responding; Ebbinghaus is the exception, positive (more illusion errors).
 - **Never run brms post-processing on a cluster fit with the laptop's brms.**
   The fits are brms 2.21.0, and the laptop's 2.23.1 rebuilds their smooth
   bases with the wrong signs. `log_lik()`, `loo()`, `posterior_*()`,

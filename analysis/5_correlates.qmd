@@ -310,9 +310,9 @@ The variables are rank-normalised (the user, 2026-12-17) because several have
 heavy tails: the PSE, the JND, the RTs and IES, and the outlier proportions
 (excess kurtosis from 4 to about 150), from the few participants whose
 psychometric function is nearly flat or who respond at random. Pearson's r on
-the raw values lets these tails drive some correlations: Attentional Lapses
-with Antagonism is .082 on the raw variables, with evidence of a correlation
-(BF~10~ > 3), against .041 here, where the evidence is inconclusive. Spearman's ρ, used until then, gives nearly the same
+the raw values lets these tails drive some correlations: Response Lapses
+with Antagonism is .083 on the raw variables, with evidence of a correlation
+(BF~10~ > 3), against .047 here, where the evidence is inconclusive. Spearman's ρ, used until then, gives nearly the same
 correlations as these, but computes its Bayes factor on ranks, which are not
 normal, and leaves the dimension scores made from the raw values
 (`4_reliability.qmd`, "Sensitivity to the Correlation").
@@ -539,42 +539,44 @@ if (nrow(dimension_evidence) == 0) {
 dimensions of `4_reliability.qmd`, its redundant parameters now removed by
 their correlation): personality goes with how the participants decide more
 than with how much the illusions move them, and weakly: no correlation
-exceeds .15 in absolute value. Of the 825, 154 have evidence of a correlation
+exceeds .15 in absolute value. Of the 825, 153 have evidence of a correlation
 (BF~10~ > 3, from |r| = .06), all of them also significant after FDR
-correction, and 528 have evidence of none (all with |r| < .04). Of the 28
+correction, and 524 have evidence of none (all with |r| < .04). Of the 28
 correlations of the dimension scores with evidence, 25 have the sign of the
-pooled one in each of the four larger studies, two in three of them, and one
-in two (Attentional Lapses with Psychoticism), so no one study makes them.
+pooled one in each of the four larger studies and three in three of them, so
+no one study makes them.
 
-- **Encoding Precision** (H2) relates the most: higher with Honesty-Humility
-  (.15) and Conscientiousness (.07), lower with Disinhibition (−.14),
+- **Attentive Responding** (H2, "Encoding Precision" until 2026-12-17)
+  relates the most: higher with Honesty-Humility
+  (.15) and Conscientiousness (.06), lower with Disinhibition (−.14),
   Antagonism, Psychoticism and Extraversion (−.12) and Negative Affect
   (−.07). Sensorimotor Latency, its strongest part, goes the same way.
   Evidence Fluctuation goes the other way (Extraversion .12,
-  Honesty-Humility −.12), and so do Attentional Lapses (Honesty-Humility
+  Honesty-Humility −.12), and so do Response Lapses (Honesty-Humility
   −.11, Extraversion .08).
 - **Careful Responding** and **Response Caution** have evidence of no
   correlation with all 11 traits (|r| ≤ .04).
-- Of the three **illusion sensitivities**, only the Ebbinghaus one relates
-  to more than one trait, and weakly: Negative Affect (.12), Neuroticism
-  (.11), Conscientiousness (−.09) and Psychoticism (.08). The Ebbinghaus
-  drift's PSE follows, with Negative Affect (.13). The Müller-Lyer and
-  Vertical-Horizontal sensitivities have evidence of a correlation with one
-  trait each, at the threshold (Honesty-Humility .07, BF~10~ = 6;
-  Extraversion .06, BF~10~ = 3), and evidence of none with 7 and 9 of the
-  11.
+- Of the **sensitivities to the illusions**, only the Ebbinghaus one relates
+  to more than two traits, and weakly: its score with Negative Affect (.12),
+  Neuroticism (.11), Conscientiousness (−.09) and Psychoticism (.08), and
+  its drift's PSE with the same four (.13, .11, −.09, .09). The
+  Vertical-Horizontal sensitivity has evidence of a correlation with
+  Extraversion only (.06, BF~10~ = 3; its drift's PSE .07, and −.07 with
+  Honesty-Humility), and evidence of none with 9 of the 11 traits. The
+  Müller-Lyer drift's PSE, the sensitivity to that illusion, has it with
+  Neuroticism only (.06, BF~10~ = 4), and evidence of none with 9.
+  Evidence Strength (ML), the score of the Müller-Lyer drift, relates to
+  Honesty-Humility only (.07, BF~10~ = 6).
 - The traits correlate with one another as they should across the pooled
   studies (Neuroticism and Negative Affect .69, Conscientiousness and
   Disinhibition −.50, Extraversion and Detachment −.42, Honesty-Humility and
   Antagonism −.38), so the scoring holds.
 - **The choice of correlation** (below) leaves these conclusions as they are.
-  Under Spearman's ρ or Pearson's r on the raw values, 137 and 140 of the 154
-  correlations keep their evidence, and one correlation each has the opposite
-  evidence: Encoding Precision with Negative Affect under Spearman's ρ (−.03,
-  against −.07 here; its score there is made without the lapses, which are
-  in Careful Responding), and the Ebbinghaus outlier proportion with
-  Antagonism under raw Pearson (.08, against .04 here, from the outliers'
-  heavy tail).
+  Under Spearman's ρ or Pearson's r on the raw values, 140 and 139 of the 153
+  correlations keep their evidence, and none has the opposite evidence (since
+  the √Difference coding of Ebbinghaus, 2026-12-19; before it, Attentive
+  Responding with Negative Affect under Spearman's ρ, and the Ebbinghaus
+  outlier proportion with Antagonism under raw Pearson, had it).
 :::
 
 ### Sensitivity to the Correlation
@@ -728,13 +730,20 @@ dimension_named <- function(name) {
   stopifnot(length(found) == 1)
   found
 }
-sensitivity_of <- map_chr(set_names(codes), \(k) dimension_named(paste0("Illusion Sensitivity (", k, ")")))
+# The model's sensitivity to each illusion: its drift's PSE, the same
+# parameter on the three (4_reliability.qmd, "Does the Illusion Game Measure
+# Illusion Sensitivity?"). Until 2026-12-17, the score of each illusion's
+# drift dimension, which on Müller-Lyer follows the drift's baseline more
+# than the illusion's effect (it is "Evidence Strength (ML)" since then).
+sensitivity_of <- map_chr(set_names(codes), \(k) paste(k, "Drift: PSE"))
+stopifnot(all(sensitivity_of %in% variables$parameters))
 ```
 
 ### What the 2023 Scores Measure
 
 Each 2023 score against the variables here of the same participants: the
-illusion's effect (the model's Illusion Sensitivity, and the PSE), the
+illusion's effect (the model's sensitivity, i.e. the drift's PSE, and the
+empirical PSE), the
 discrimination (the JND), the errors where the illusion helps and where it
 hinders, over all trials as the 2023 models used them, two dimensions of
 precision, and the share of the score's variance that the lower-order
@@ -742,7 +751,7 @@ scores account for together.
 
 ```{r}
 validation_2023 <- filter(reconcile_data, if_all(all_of(unname(labels_2023)), \(x) !is.na(x)))
-precision_dims <- c(dimension_named("Attentional Lapses"), dimension_named("Encoding Precision"))
+precision_dims <- c(dimension_named("Response Lapses"), dimension_named("Attentive Responding"))
 own_r <- \(score, variable) if (is.na(variable)) NA_real_ else cor(validation_2023[[score]], validation_2023[[variable]],
                                                                    use = "pairwise.complete.obs")
 imap_dfr(labels_2023, \(score, k) {
@@ -766,14 +775,14 @@ imap_dfr(labels_2023, \(score, k) {
   tab_spanner("The illusion's effect", c(Sensitivity, PSE)) |>
   tab_spanner("Error rate (all trials)", c(Congruent, Incongruent)) |>
   tab_spanner("Precision of the responses", c(JND, Lapses, Precision)) |>
-  cols_label(Score = "", Sensitivity = "Illusion Sensitivity", Lapses = "Attentional Lapses",
-             Precision = "Encoding Precision", R2 = "R² (lower-order scores)") |>
+  cols_label(Score = "", Sensitivity = "Drift's PSE", PSE = "Empirical PSE", Lapses = "Response Lapses",
+             Precision = "Attentive Responding", R2 = "R² (lower-order scores)") |>
   fmt_number(-Score, decimals = 2) |>
   sub_missing() |>
   data_color(c(Sensitivity, PSE, Congruent, Incongruent, JND, Lapses, Precision, Psychoticism),
              fn = \(x) scales::col_numeric(c("#1565C0", "white", "#C62828"), domain = c(-1, 1), na.color = "white")(x)) |>
   tab_source_note(paste0("The illusion's effect, the JND and the error rates: of the score's own illusion. ",
-                         "Illusion Sensitivity: the dimension score of 4_reliability.qmd. Congruent: where the ",
+                         "Drift's PSE: the model's sensitivity to the illusion (4_reliability.qmd). Congruent: where the ",
                          "illusion helps. R²: of the score regressed on the lower-order scores.")) |>
   gt_style()
 ```
@@ -879,10 +888,10 @@ measured different things, and Psychoticism goes with one of them only.
 
 - **The 2023 scores measure the precision of the responses more than the
   illusion.** They correlate −.66 to −.75 with the error rate where their
-  illusion helps (over all trials) and −.57 to −.74 with its JND, but .15,
-  −.09 and .10 with the model's sensitivity to it, and −.23, −.25 and .19
-  with its PSE. The seven lower-order scores account for 41% to 52% of each
-  (56% of Factor *i*). A participant who errs where the illusion makes the
+  illusion helps (over all trials) and −.57 to −.74 with its JND, but −.18,
+  −.25 and .07 with the model's sensitivity to it (its drift's PSE), and
+  −.23, −.25 and .19 with its empirical PSE. The seven lower-order scores account for 41% to 53% of each
+  (57% of Factor *i*). A participant who errs where the illusion makes the
   answer easy, or who discriminates coarsely, makes errors that grow little
   with the illusion's strength, and the 2023 models read that as a low
   sensitivity.
@@ -891,23 +900,22 @@ measured different things, and Psychoticism goes with one of them only.
   correlate with Psychoticism as published: Müller-Lyer −.22 (BF~10~ = 56),
   Vertical-Horizontal −.19 (12.5), Factor *i* −.17 (5.9). With the congruent
   error rate and the JND of the same illusion partialled out, −.09, −.04
-  and −.01 are left. The lower-order scores do not carry them (−.18, −.15,
+  and −.01 are left. The lower-order scores do not carry them (−.18, −.14,
   −.12): the link is in the trials outside the linear subrange, which only
   Validation showed. There, Psychoticism goes with more errors where the
   Müller-Lyer illusion helps over all trials (.24, BF~10~ = 180), against .14
   within the linear subrange, and not at all in PCS (−.04).
 - **The 2026 index measures the illusion's effect, and Psychoticism does not
   go with it.** The error rate on incongruent trials is mostly the
-  illusion's effect (it correlates .60 to .91 with the model's sensitivity,
-  in `4_reliability.qmd`'s matrix). Pooled over the five studies, it has
+  illusion's effect (it correlates .92 to .93 with the model's sensitivity,
+  the drift's PSE, in `4_reliability.qmd`'s matrix). Pooled over the five studies, it has
   evidence of no correlation with Psychoticism on Müller-Lyer and
   Vertical-Horizontal (.01 and .02), as in PCS (.01 and −.03), and so do the
-  PSE of these two illusions and the model's sensitivity to
-  Vertical-Horizontal (−.01); for its sensitivity to Müller-Lyer, the
-  evidence is inconclusive (−.04, BF~10~ = 0.36).
+  empirical PSE of these two illusions and the model's sensitivity to them,
+  their drift's PSE (.02 on both).
 - **Pooled, Psychoticism goes with the precision of the responses**: a
-  coarser JND on all three illusions (.07, .08, .12) and a lower Encoding
-  Precision (−.12, and −.08 to −.16 in each of the four larger studies).
+  coarser JND on all three illusions (.07, .08, .12) and a lower Attentive
+  Responding (−.12, and −.08 to −.16 in each of the four larger studies).
   These links are weak, and the incongruent error rate carries little of
   them, so the 2026 index could not show them.
 - **Ebbinghaus is the exception, the other way round.** Psychoticism goes
@@ -928,9 +936,50 @@ illusions' effect.
 ## Figure for the Paper
 
 A shorter matrix for the paper (`paper/figures/study2_correlates.png`): the
-dimension scores, each higher-order dimension above its lower-order ones, and
-two indices of the psychometric function on each illusion, the PSE and the
-JND (both defined below).
+dimension scores, and two indices of the psychometric function on each
+illusion, the PSE and the JND (both defined below). The dimensions are
+grouped and coloured as in the paper's map of the structure
+(`4_reliability.qmd`, "The Structure, as a Map"; the user, 2026-12-18): the
+drift rate's dimensions, one per illusion, then those of the other
+parameters.
+
+The two higher-order dimensions of the EGA are left out (the user,
+2026-12-18; until then each stood above its lower-order ones). The map does
+not have them, and their scores carry nothing of their own: each is a
+weighted sum of the lower-order scores (the network scores of the higher
+order are made from them), so its correlation with a trait is already given
+by theirs. The matrix above keeps them.
+
+```{r}
+# Each higher-order score from the seven lower-order ones, and its
+# correlations with evidence that none of its own lower-order dimensions has
+# with the same trait, in the direction that the dimension's own correlation
+# with the higher-order score gives (the lapses fall as Attentive Responding
+# rises, so their positive correlation with a trait is its negative one)
+higher_scores <- unique(variables$dimensions$Higher)
+higher_r2 <- map_dbl(set_names(higher_scores), \(h) {
+  summary(lm(variables$data[[h]] ~ as.matrix(variables$data[variables$dimensions$Lower])))$r.squared
+})
+lower_evidence <- correlations |>
+  filter(Variable %in% variables$dimensions$Lower, Evidence == evidence_levels[1]) |>
+  left_join(select(variables$dimensions, Variable = Lower, Higher), by = "Variable") |>
+  mutate(Direction = sign(r) * sign(map2_dbl(Variable, Higher, \(l, h) cor(variables$data[[l]], variables$data[[h]])))) |>
+  distinct(Higher, Trait, Direction)
+higher_evidence <- correlations |>
+  filter(Variable %in% higher_scores, Evidence == evidence_levels[1]) |>
+  mutate(Direction = sign(r))
+higher_only <- anti_join(higher_evidence, lower_evidence, by = c(Variable = "Higher", "Trait", "Direction"))
+```
+
+The lower-order scores account for
+`r paste(sprintf("%.0f%%", 100 * higher_r2), collapse = " and ")` of the
+variance of the two. They have `r nrow(higher_evidence)` correlations with
+evidence. Those with no counterpart with evidence, and in the same
+direction, among their own lower-order dimensions:
+`r nrow(higher_only)``r if (nrow(higher_only) > 0) paste0(" (", paste0(sub("^H[0-9]+ ", "", higher_only$Variable), " with ", trait_labels[higher_only$Trait], ", r = ", format_r(higher_only$r), collapse = "; "), ")") else ""`.
+A higher-order score can reach a little further than its parts, as a sum of
+scores that go the same way with a trait does, but it says nothing that they
+do not.
 
 Most empirical indices restate a dimension, and would add nothing to a figure
 of the dimensions. An index is taken as restated when a dimension score
@@ -938,7 +987,9 @@ correlates with it above .5 in absolute value, or the lower-order scores
 together account for half of its variance or more (the R² of the index
 regressed on them; the higher-order scores are made from them). Only the
 three JNDs are not restated (R² = .36 to .46 from the lower-order scores).
-The PSEs are restated, by the Illusion Sensitivity score of their illusion, but are in the figure all the same (the user,
+The PSEs are restated, by the score of their illusion's drift (Illusion
+Sensitivity, and Evidence Strength on Müller-Lyer, which restates it the
+least, r = .60), but are in the figure all the same (the user,
 2026-12-17). They are the usual behavioural measure of how much an illusion
 moves a participant, and the figure lets the reader compare them with the
 model's.
@@ -989,8 +1040,8 @@ The PSE (point of subjective equality) comes from the same function, but
 measures something else: where the function lies, not how steep it is. It is
 the difference at which an incongruent illusion of medium strength brings the
 errors to 50%, i.e. the physical difference that the illusion cancels. The
-PSE measures how far the illusion moves the participant, and the Illusion
-Sensitivity scores restate it (above). The JND measures how precisely the
+PSE measures how far the illusion moves the participant, and the scores of
+the illusions' drifts restate it (above). The JND measures how precisely the
 participant tells the targets apart, whatever the illusion.
 
 - **A small JND is fine discrimination**: a small difference is enough to
@@ -1004,8 +1055,8 @@ difference grows, or a JND beyond the
 largest difference shown or below a tenth of the smallest. In the model, the
 accuracy it summarises depends on several parameters at once: the drift and
 how it grows with the difference, the boundary, and the lapses. No single
-dimension score restates it (above): Attentional Lapses comes closest
-(r = .41 to .46).
+dimension score restates it (above): Response Lapses comes closest
+(r = .41 to .45).
 
 The figure's correlations and Bayes factors are those of the matrix above,
 with the same three levels of evidence: bold, grey and faded. The FDR check is
@@ -1017,26 +1068,32 @@ caption explains the rest.
 
 ```{r}
 #| fig-width: 7.2
-#| fig-height: 6.4
+#| fig-height: 5
 
-# The rows: each higher-order dimension above its lower-order ones, then the
-# PSE and the JND of each illusion (the user, 2026-12-17), each index a group
-# of its own, named by the index and the illusion's shorthand, as the model
-# parameters and the dimensions are (the user, 2026-12-17), without the units
+# The rows, grouped as the paper's map of the structure is (4_reliability.qmd;
+# the user, 2026-12-18): the drift rate's dimensions, one per illusion, then
+# the dimensions of the other parameters, each with its colour in the map as
+# a chip. The two higher-order dimensions of the EGA are left out (see
+# above). Then the PSE and the JND of each illusion (the user, 2026-12-17),
+# each index a group of its own, named by the index and the illusion's
+# shorthand, without the units. The dimensions are named as in the map,
+# without their numbers (L1, ...), which the new order would leave out of
+# sequence.
 illusion_codes <- c(MullerLyer = "ML", VerticalHorizontal = "VH", Ebbinghaus = "Ebb")
+map_kinds <- c("drift", "general")   # the map's two kinds of dimensions, in the order of its key
 paper_index_labels <- c("PSE (difference)", "JND (difference)")
 stopifnot(all(paper_index_labels %in% variables$index_labels))
 paper_indices <- variables$indices |>
   filter(Index %in% paper_index_labels) |>
-  mutate(Group = n_distinct(variables$dimensions$Higher) + match(Index, paper_index_labels)) |>
+  mutate(Group = length(map_kinds) + match(Index, paper_index_labels)) |>
   arrange(Group) |>
   transmute(Group, Variable, Label = paste0(sub(" \\(.*\\)$", "", Index), " (", illusion_codes[Illusion_Type], ")"),
             Colour = NA_character_, Kind = "Index")
+stopifnot(all(variables$dimensions$Map_Kind %in% map_kinds))
 paper_rows <- variables$dimensions |>
-  mutate(Group = match(Higher, unique(Higher))) |>
-  reframe(Variable = c(Higher[1], Lower), Colour = c(Higher_Colour[1], Lower_Colour),
-          Kind = c("Higher", rep("Lower", n())), .by = Group) |>
-  mutate(Label = Variable) |>
+  transmute(Group = match(Map_Kind, map_kinds), Variable = Lower, Colour = Lower_Colour, Kind = "Lower") |>
+  arrange(Group) |>
+  mutate(Label = sub("^L[0-9]+ ", "", Variable)) |>
   bind_rows(paper_indices) |>
   # One unit per row, and half a unit between the groups
   mutate(y = -(row_number() + 0.5 * (Group - 1)))
@@ -1068,7 +1125,10 @@ paper_plot <- ggplot() +
                 colour = I(case_when(Evidence != evidence_levels[1] ~ evidence_text[as.character(Evidence)],
                                      abs(r) / fill_limit > 0.6 ~ "white", .default = "black"))),
             size = 2.6) +
-  # The dimensions' colours, as in the graph of the structure (4_reliability.qmd)
+  # The dimensions' colours, as in the map of the structure (4_reliability.qmd;
+  # since 2026-12-18): warm for an illusion's drift, blue for a parameter on the
+  # three illusions (the user, 2026-12-18: the chips and the groups follow the
+  # paper's structure figure)
   geom_tile(data = filter(paper_rows, !is.na(Colour)), aes(0.18, y, fill = I(Colour)), width = 0.22, height = 0.72) +
   geom_text(data = paper_rows, aes(-0.05, y, label = Label,
                                    fontface = case_match(Kind, "Higher" ~ "bold", "Index" ~ "italic", .default = "plain")),
