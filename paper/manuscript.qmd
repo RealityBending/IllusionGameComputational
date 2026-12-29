@@ -163,55 +163,86 @@ Status (2026-11-24): Study 1 (the model comparison) is closed
 
 General introduction TODO.
 
+- Illusions are not just tricks or perceptual artifacts but might inform us about - and possibly be used to quantify - the core neurocognitive processes (prior weighting, Bayesian inference). Windows into the predictive brain.
+- At the same time, they are psychometrically great: they yield robust and consistent effects, and yet there remains a lot of unanswered fundamental questions about the exact nature of its underlying mechanisms, its inter-individual and inter-illusion variability.
+
 <!-- Limitations of existing approaches -->
 
+One of the pervasive issue of the illusion literature is paradigmatic. [TODO: rephrase to say that one limitation of that field is that it uses psychometrically bad tasks, without the due deligence in terms of assessing reliability etc. as the field of executive functions or attention for instance, which might seem as somewhat adjacent]
 Visual illusions have mostly been studied through participants' reports of their own perception: observers are asked to adjust one target until it appears to match another, to estimate a target's physical properties, or to say whether two identical targets look different [@grzeczkowski2018perception; @cretenoud2020individual]. 
-These procedures measure how much an illusion subjectively distorts appearance, but they rely on metacognitive judgements, which adds a layer of processing and is depends on each observer's decision criterion [@skottun2014subjective] [TODO: perhaps this idea could be clarified about the fact that most tasks are subjective, they ask individuals to reflect on their own conscious representations - whereas ours minimizes that by present a pure perceptual goal and motivation - via the gamified aspect - to not be biased, voluntarily or not, by the illusion]. 
-Moreover, most studies use a single illusion, or a handful, presented over a narrow range of stimulus values [@cretenoud2019factors], which limits both the reliability of individual measures and the generality of the findings [@makowski2023novel].
-
+These procedures measure how much an illusion subjectively distorts appearance, but they primarily rely on metacognitive judgements, for which observers have to reflect on their own conscious experience and report it. 
+Such judgements are typically influenced by each observer's decision criterion (e.g., for when two targets count as looking the same), which cannot be told apart from the percept itself [@skottun2014subjective]. 
+Moreover, most studies make inferences based on a single illusion (or a handful, often quite distinct), presented over a narrow range of stimulus values [@cretenoud2019factors], which limits both the reliability of individual measures and the generality of the findings [@makowski2023novel].
 
 ## The Illusion Game
 
-The Illusion Game paradigm [@makowski2023novel] takes the opposite approach: instead of asking participants how strong an illusion looks, it measures what the illusion does to their performance (how much it interferes) in an objective perceptual task [perhaps justify here the "game", by saying something like "in which participants are encouraged to be as fast and accurate as possible with gamification mechanisms (e.g., a score to beat after each block)"?].
-It relies on a parametric framework for generating illusions, implemented in the open-source software *Pyllusion* [@makowski2021parametric], that operationalizing various (classical) illusions as *targets* whose perception is biased by some contextual features. 
-In the Müller-Lyer illusion, for instance, two horizontal lines (the targets) appear longer or shorter depending on the angle of the fins at their ends (the context). 
-Each illusion can thus be described and manipulated by two parameters. The *task difficulty* is the objective difference between the targets (e.g., how much longer one line really is than the other). 
-The *illusion strength* is mapped to the feature of the biasing context (e.g., the angle of the fins). 
-These two parameters can be varied continuously and independently of each other, allowing for [TODO]
+The Illusion Game paradigm [@makowski2023novel] takes the opposite approach: instead of asking participants how an illusion is consciously experienced, it measures how much an illusion interferes with their performance in an objective perceptual task. 
+Critically, participants are not asked about the illusion itself, they are asked to compare two targets (e.g., which of two lines is longer) and are explicitly told not to get distracted by the rest of the stimulus.
+Gamified mechanisms (mainly, a score presented after each block that participants try to beat) are used to sustain motivation and goal compliance throughout the task.
+The Illusion Game can be seen as an indirect - but potentially less biased by layers of metacognitive processes - measure of one's involuntary and automatic susceptibility to visual illusions.
 
-The interference effect of the illusion strength comes in two discrete directions, signified by its sign. When it is positive, the illusion is *interfering* (incongruent with the objective difference): it makes smaller targets look bigger and the larger ones look smaller, working against the real difference and making discrimination tasks harder. 
+The paradigm relies on a parametric framework for generating illusions, implemented in the open-source software *Pyllusion* [@makowski2021parametric], that operationalizes various (classical) illusions as *targets* whose perception is biased by some contextual features. 
+In the Müller-Lyer illusion, for instance, two horizontal lines (the targets) appear longer or shorter depending on the angle of the fins at their ends (the context). 
+Each illusion can thus be described and manipulated by two parameters. 
+*Task difficulty* is the objective difference between the targets (e.g., how much longer one line really is than the other): the smaller the difference, the harder the perceptual discrimination is (independently of the illusion). 
+*Illusion strength* is mapped to the biasing feature of the context (e.g., the angle of the fins). 
+These two parameters can be varied continuously and independently of each other, allowing for the effect of an illusion to be quantified as a function of its strength, rather than as a single contrast between an illusory and a control stimulus. 
+This paradigms also allows the effect of illusion to be expressed in the units of the task itself, as the objective difference that an illusion of a given strength offsets.
+
+Interestingly, the illusion strength can bias perception in two directions, signified by its sign. 
+When it is positive, the illusion is *interfering* (incongruent with respect to the direction of the objective difference): it makes smaller targets look bigger and the larger ones look smaller, working against the real difference and making discrimination tasks harder. 
 When it is negative, the illusion is *facilitating* (congruent): it exaggerates the real difference and makes the task easier. 
 A strength of zero corresponds to a neutral context.
 
-On each trial, after a fixation cross shown for a variable interval, participants see one stimulus (made of two illusory sets, i.e., two targets - for instance two horizontal red lines - and their biasing context - black fins at their end) and indicate which of the two targets is bigger or longer by pressing the corresponding arrow key. 
-They are instructed to respond "as fast as possible without making errors", a double constraint meant to limit individual differences in speed-accuracy trade-off [@makowski2023novel]. 
-For each illusion type (e.g., the Müller-Lyer, or the Ebbinghaus illusion), stimuli from an orthogonal combination of a range of task difficulty levels and illusion strengths are presented in random order.
+Each trial consists of a fixation cross shown for a variable interval, followed by the presentation of one stimulus (made of two illusory sets, i.e., two targets - for instance two horizontal red lines - and their biasing context - black fins at their end) and participants indicate which of the two targets is bigger or longer by pressing the corresponding arrow key. 
+They are instructed to respond "as fast as possible without making errors", a double constraint meant to limit individual differences in speed-accuracy trade-off. 
+Each illusion type (e.g., the Müller-Lyer, or the Ebbinghaus illusion) is presented in separate blocks, in which stimuli from an orthogonal combination of a range of task difficulty levels and illusion strengths appear in random order.
 
-In its first study, which covered ten illusions, the paradigm showed that illusion strength, task difficulty and their interaction affected performance for every illusion [@makowski2023novel]. 
-Stronger illusions increased the error rate, as well as the mean and spread of RTs, but only up to a point, beyond which participants became faster again, as if a strong enough illusion made it easier to give the wrong answer. 
-Participant-level sensitivities to the different illusions shared a part of their variance, providing evidence for a general factor of illusion sensitivity (Factor *i*), which was related to personality traits. 
-However, errors and RTs were modelled separately, and the participant-level scores were derived from error rates alone, which can be biased by each participant's speed-accuracy criterion. 
-Analysing the two jointly, for instance with drift diffusion models, was identified as a necessary next step [@makowski2023novel]. 
+In its first study [@makowski2023novel], which administered ten classical illusions, the paradigm showed extremely robust effects of illusion strength, that consistently impacted performance for every illusion [@makowski2023novel]. 
+Stronger illusions increased the error rate, and modulated response times (RTs) in a non-linear fashion. 
+Participant-level sensitivities to the different illusions shared a part of their variance, which suggested a general factor of illusion sensitivity (Factor *i*), itself related to personality traits. 
+Moreover, the participant-level scores were derived from error rates alone, which can be biased by each participant's speed-accuracy criterion, and the need for a joint modelling of errors and RTs was highlighted as a necessary next step [@makowski2023novel]. 
 
-The paradigm has since been used in several further studies, whose data are pooled here. [should we say here that these 3 illusions were selected because they were more strongly related to the factor i, but also because they displayed the most well-behaved patterns of error rates and mean RTs, which made them prime candidates for a short version of the task]
-<!-- These three illusions were among those most strongly related to the general factor of illusion sensitivity reported by @makowski2023novel. -->
-The present work focuses on three illusions. In the *Müller-Lyer* illusion, participants indicate which of two horizontal red lines, one above the other, is longer; the illusion strength is the angle of the black fins at the ends of the lines, which make a line look longer or shorter.
-In the *Ebbinghaus* illusion, participants indicate which of two red circles, side by side, is bigger; each is surrounded by black circles, and a target surrounded by large circles looks smaller than one surrounded by small circles, so that the illusion strength is the relative size of the surrounding circles. 
+The paradigm has since been used in six further experiments in a shorter version based on three of the ten illusions, selected because they were among those most strongly related to Factor *i*, but also because they displayed some of the most well-behaved patterns of error rates and mean RTs, which made them prime candidates for a short version of the task.
+In the *Müller-Lyer* illusion, participants indicate which of two horizontal red lines, one above the other, is longer; the illusion strength is the angle of the black fins at the ends of the lines, which make a line look longer or shorter. 
 In the *Vertical-Horizontal* illusion, participants indicate which of two red lines, side by side, is longer regardless of their orientation; one of the lines is rotated towards the vertical, and since vertical lines look longer than horizontal lines of the same length, the angle of rotation sets the illusion strength. 
+In the *Ebbinghaus* illusion, participants indicate which of two red circles, side by side, is bigger; each is surrounded by black circles, and a target surrounded by large circles looks smaller than one surrounded by small circles, so that the illusion strength is the relative size of the surrounding circles. 
 
-Seen from decision-making research, the Illusion Game is a speeded two-alternative forced-choice task with two crossed manipulations. Task difficulty is a manipulation of stimulus discriminability, which evidence accumulation models usually expect to affect the rate at which evidence accumulates [@ratcliff2008diffusion]. 
-Illusion strength adds a graded contextual influence that either supports or opposes the correct response. Although it is not yet known whether it shares the same underlying neurocognitive basis, the Illusion Game effectively resembles the congruency manipulation of conflict tasks such as the Stroop or flanker tasks, except that it varies continuously rather than taking two values. 
-Critically however, the fact that the two parameters are orthogonal by design does not imply that they affect separate cognitive processes: whether their effects can be told apart, and which components of the decision process each of them acts on, is an empirical question, and one that the present study addresses.
+Seen from decision-making research, the Illusion Game is a speeded two-alternative forced-choice task with two crossed experimental conditions. 
+Such tasks are commonly analysed with evidence accumulation models (also known as sequential sampling models), which describe a decision process as evidence building up to a threshold, and account for the choice and its RT together. 
+[TODO: soemthing like "These models offer a principled way to map experimental manipulations to latent cognitive processes and better decompose the observed behavior into its underlying components."]
+Task difficulty is a manipulation of stimulus discriminability, which these models usually expect to affect the rate at which evidence accumulates [@ratcliff2008diffusion]. 
+Illusion strength has no such expected place [TODO: as no study has applied them to similar illusion paradigms? to verify]: it adds a graded contextual influence that either supports or opposes the correct response. 
+
+However, hypotheses can be drawn from an adjacent, yet not often linked field - that of cognitive control psychometric tasks. 
+Although it is not yet known whether it shares the same underlying neurocognitive basis, the Illusion Game effectively resembles the congruency manipulation of conflict tasks such as the Stroop or flanker tasks, except that it varies continuously rather than taking two values. 
+[TODO: how do these tasks affect EAMs?]
+
+There is however a key difference. 
+In conflict tasks, the irrelevant information is itself associated with a response [TODO: give example for stroop and flanker?], and models such as the Diffusion Model for Conflict tasks give it an early, automatic process of its own, which pulls the decision towards that response [@ulrich2015automatic]. [TODO: rephrase that sentence]
+The context of an illusion, in contrast, is not associated with a response in the same way: it changes how the targets themselves look, and could therefore act on the evidence that is accumulated, rather than compete with it. 
+In addition, the fact that two experimental conditions, such as task difficulty and illusion strength, are orthogonal by design does not imply that they affect separate cognitive processes.
+Whether their effects can be told apart, and which components of the decision process each of them acts on, is an empirical question, and one that the present study addresses.
+
+
+TODO: add a segue to summarize the gaps and theoretical motivation.
+
+
 
 ## The Present Studies
 
-The present work pools the data of seven studies that used the Illusion Game, about 2,200 participants and over 300,000 trials for each of three illusions, and models errors and RTs jointly with evidence accumulation models. Study 1 compares seven such models, from the diffusion and race families. Rather than assigning each manipulation to one parameter in advance, every parameter of every model is free to vary with task difficulty and illusion strength. Study 2 builds on the model retained in Study 1 and replaces these flexible effects with linear ones.
-
-<!-- TODO: Study 2's aims, once set (interpretable effects of the two manipulations; participant-level sensitivity to the illusion, its reliability and its correlations across illusions). -->
+The present work pools the data of seven studies that used the Illusion Game, about 2,200 participants and over 300,000 trials for each of three illusions, and models errors and RTs jointly with evidence accumulation models.
+Study 1 compares seven such models, from the diffusion and race families.
+Rather than assigning each manipulation to one parameter in advance, every parameter of every model is free to vary with task difficulty and illusion strength.
+Study 2... TODO
 
 # Study 1: Comparing Evidence Accumulation Models
 
-Evidence accumulation models describe a decision as the gradual build-up of noisy evidence up to a threshold, and account for the choice and its RT with the same few parameters [@ratcliff2008diffusion]. Many such models exist, and it is not known in advance which of them describes a new task best, nor whether its parameters can be estimated reliably. Study 1 compares seven of them on the three illusions, with three questions: which models can be estimated on these data, which predict them best, and which of their parameters task difficulty and illusion strength act on.
+Many evidence accumulation models exist, and it is not known in advance which of them describes a new task best, nor whether its parameters can be estimated reliably.
+Study 1 compares seven of them on the three illusions, with three questions: which models can be estimated on these data, which predict them best, and which of their parameters task difficulty and illusion strength act on.
+
+TODO: need to find a way to cite cogmod and SequentialSamplingModels.jl.
+Perhaps one way is to say that these models were tricky to run using the same framework and software and thus difficult to compare, and that that was made recently possible with the creation of software that offer a unified interface for specifying and fitting a wide range of evidence accumulation models.
 
 <!-- Figures and tables of Study 1 are image files made by analysis/2_modelcomparison.qmd ("Figures for the Paper") and saved to paper/figures/. Nothing is computed here: to update them, re-render that script. The tables are figures too, for the coloured cells and so that every output format lays them out the same way. -->
 
@@ -219,31 +250,73 @@ Evidence accumulation models describe a decision as the gradual build-up of nois
 
 ### Data
 
-The data come from seven studies that used the Illusion Game with the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, with 2,220 participants in total (details and code in `analysis/0_preprocessing.qmd`). We removed trials with RTs of 0 or of 6 s and longer. We also removed blocks in which a third or more of the congruent trials were errors (276 blocks, 2.07% of the trials). On these trials the illusion points to the correct answer and engaged participants are near-perfect, so that many errors are the signature of guessing or of reversed responding. We did not exclude on the overall error rate, which rises with sensitivity to the illusion as well as with invalid responding, nor on mean RT. The final data comprised 324,580 trials from 2,217 participants for the Müller-Lyer illusion, 321,113 trials from 2,202 participants for the Vertical-Horizontal illusion, and 316,487 trials from 2,181 participants for the Ebbinghaus illusion, a median of 160 trials per participant and illusion. The error rates were 23.8%, 20.3% and 17.3%, and the median RTs 607, 615 and 690 ms.
+The data come from seven studies that used the Illusion Game with the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, with 2,220 participants in total (details and code in `analysis/0_preprocessing.qmd`).
+We removed trials with RTs of 0 or of 6 s and longer.
+We also removed blocks in which a third or more of the congruent trials were errors (276 blocks, 2.07% of the trials).
+On these trials the illusion points to the correct answer and engaged participants are near-perfect, so that many errors are the signature of guessing or of reversed responding.
+We did not exclude on the overall error rate, which rises with sensitivity to the illusion as well as with invalid responding, nor on mean RT.
+The final data comprised 324,580 trials from 2,217 participants for the Müller-Lyer illusion, 321,113 trials from 2,202 participants for the Vertical-Horizontal illusion, and 316,487 trials from 2,181 participants for the Ebbinghaus illusion, a median of 160 trials per participant and illusion.
+The error rates were 23.8%, 20.3% and 17.3%, and the median RTs 607, 615 and 690 ms.
 
 <!-- TODO: table of the seven datasets (N per study: Validation 256, EEG 100, Reliability 500, International 44, Suggestibility 778, Phenomenological Control 499, Self-Association 43), with each study's procedure (blocks, trials per illusion, ranges of difficulty and strength). As a figure made in analysis/0_preprocessing.qmd, like the other tables. -->
 
 ### Models
 
-All the models compared here share one idea (@fig-study1-models). After the stimulus appears, noisy evidence accumulates over time until it reaches a boundary. The response is given at that moment, so that the choice and its RT come from the same process. The rest of the RT, spent encoding the stimulus and executing the key press, is the non-decision time. The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the evidence rate, or drift rate), how much of it a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary from one trial to the next. The models differ in the number of accumulators, in how evidence accumulates, and in which of these components they include.
+All the models compared here share one idea (@fig-study1-models).
+After the stimulus appears, noisy evidence accumulates over time until it reaches a boundary.
+The response is given at that moment, so that the choice and its RT come from the same process.
+The rest of the RT, spent encoding the stimulus and executing the key press, is the non-decision time.
+The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the evidence rate, or drift rate), how much of it a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary from one trial to the next.
+The models differ in the number of accumulators, in how evidence accumulates, and in which of these components they include.
 
 ![The two families of evidence accumulation models, and the seven models compared](figures/study1_models.png){#fig-study1-models apa-twocolumn="true" apa-note="A and B: schematics of one trial. After the non-decision time, evidence accumulates until it reaches a boundary, which gives the response and the response time. The correct response is in green and the error in red: the two boundaries of the diffusion in A, and the two accumulators of the race in B. The grey lines in A are two other trials, one of them ending in an error. C: the parameters of each model. A coloured cell is a parameter that is estimated and free to vary with task difficulty and illusion strength, a cell marked as fixed one that is set to a constant, and a dash a component that the model does not have. Race models have one evidence rate per accumulator. In the LNR, the rate and its variability are the location and the scale of the lognormal finishing times, from which the boundary cannot be told apart. In the LBA, the rate variability of the correct accumulator is fixed, which sets the scale of the model. Total: the number of estimated parameters, after which DDM-4, DDM-5, LNR-6 and RDM-5 are named."}
 
-Two of the models were drift diffusion models [DDM, @ratcliff1978theory], in which a single accumulator drifts between two boundaries, one for the correct response and one for the error. DDM-4 has four parameters: the drift rate, the boundary separation, the starting point (as a proportion of the boundary separation) and the non-decision time. DDM-5 adds the variability of the drift rate from trial to trial [@ratcliff2002estimating]. The DDM has two further variabilities, of the starting point and of the non-decision time, which were fixed at zero. Estimating them takes the likelihood from its closed form to numerical integration, which multiplied the cost of each evaluation by 18 to 55, beyond what this amount of data allows.
+Two of the models were drift diffusion models [DDM, @ratcliff1978theory], in which a single accumulator drifts between two boundaries, one for the correct response and one for the error.
+DDM-4 has four parameters: the drift rate, the boundary separation, the starting point (as a proportion of the boundary separation) and the non-decision time.
+DDM-5 adds the variability of the drift rate from trial to trial [@ratcliff2002estimating].
+The DDM has two further variabilities, of the starting point and of the non-decision time, which were fixed at zero.
+Estimating them takes the likelihood from its closed form to numerical integration, which multiplied the cost of each evaluation by 18 to 55, beyond what this amount of data allows.
 
-The five others were race models, with one accumulator per response. The first accumulator to reach its boundary gives the response and the RT. These models differ in how an accumulator rises. In the racing diffusion model [RDM, @tillman2020sequential], each accumulator is a noisy diffusion process with its own drift rate, towards a boundary shared by the two. In the linear ballistic accumulator [LBA, @brown2008simplest], each rises in a straight line to a shared boundary, at a rate drawn on each trial from a normal distribution, from a starting point drawn uniformly between zero and a maximum, the start-point range. The SD of the rate of the correct accumulator was fixed at 1, which makes the LBA identifiable. The lognormal race [LNR, @rouder2015lognormal] does not describe the accumulation itself: the finishing time of each accumulator follows a lognormal distribution with its own location and scale. LNR and RDM start both accumulators at the same point on every trial, and LNR-6 and RDM-5 add to them a start-point range like that of the LBA. The seven models thus cover both architectures and, within each, a simpler and a more complete version of the same model (DDM-4 and DDM-5, LNR and LNR-6, RDM and RDM-5). Every model has a non-decision time.
+The five others were race models, with one accumulator per response.
+The first accumulator to reach its boundary gives the response and the RT.
+These models differ in how an accumulator rises.
+In the racing diffusion model [RDM, @tillman2020sequential], each accumulator is a noisy diffusion process with its own drift rate, towards a boundary shared by the two.
+In the linear ballistic accumulator [LBA, @brown2008simplest], each rises in a straight line to a shared boundary, at a rate drawn on each trial from a normal distribution, from a starting point drawn uniformly between zero and a maximum, the start-point range.
+The SD of the rate of the correct accumulator was fixed at 1, which makes the LBA identifiable.
+The lognormal race [LNR, @rouder2015lognormal] does not describe the accumulation itself: the finishing time of each accumulator follows a lognormal distribution with its own location and scale.
+LNR and RDM start both accumulators at the same point on every trial, and LNR-6 and RDM-5 add to them a start-point range like that of the LBA.
+The seven models thus cover both architectures and, within each, a simpler and a more complete version of the same model (DDM-4 and DDM-5, LNR and LNR-6, RDM and RDM-5).
+Every model has a non-decision time.
 
 ### Effects of the Stimulus
 
-It is common to assign each experimental manipulation to one parameter in advance, for instance stimulus discriminability to the drift rate. We made no such assumption. Every estimated parameter of every model (@fig-study1-models, panel C) was given the same flexible dependence on the stimulus: a smooth surface over task difficulty and illusion strength, estimated from the data, plus a random intercept per participant. Which parameters the two manipulations act on, and in what shape, is therefore a result for each model, not an assumption. The surface was a tensor-product smooth [`t2()`, with cubic regression spline bases of five knots on each dimension, @wood2017generalized]. Task difficulty was the absolute objective difference between the targets, and illusion strength its signed strength (positive when incongruent). Both were rescaled to the range from −1 to 1 within each illusion, keeping 0 as no illusion.
+It is common to assign each experimental manipulation to one parameter in advance, for instance stimulus discriminability to the drift rate.
+We made no such assumption.
+Every estimated parameter of every model (@fig-study1-models, panel C) was given the same flexible dependence on the stimulus: a smooth surface over task difficulty and illusion strength, estimated from the data, plus a random intercept per participant.
+Which parameters the two manipulations act on, and in what shape, is therefore a result for each model, not an assumption.
+The surface was a tensor-product smooth [`t2()`, with cubic regression spline bases of five knots on each dimension, @wood2017generalized].
+Task difficulty was the absolute objective difference between the targets, and illusion strength its signed strength (positive when incongruent).
+Both were rescaled to the range from −1 to 1 within each illusion, keeping 0 as no illusion.
 
-The models were fitted to every trial, but their surfaces are shown, here and in Study 2, only over the part of the stimulus space that the data cover well. The studies did not all present the same stimuli: the first of them showed stronger illusions than the others and, for the Müller-Lyer and Ebbinghaus illusions, larger differences between the targets, so that the edges of each illusion's space were seen by about 250 participants only, in about 4,000 trials per level against 10,000 to 27,000 elsewhere. We therefore left out, at each end of each predictor, the most extreme values that together held less than 5% of an illusion's trials (any threshold from 4% to 8% gives the same result). This reliable predictor space spans differences of 0.045 to 0.45 and strengths of −30 to 30 for the Müller-Lyer illusion, 0.03 to 0.30 and −45 to 45 for the Vertical-Horizontal illusion, and 0.05 to 0.50 and −1.5 to 1.5 for the Ebbinghaus illusion, and holds 94.8%, 96.3% and 95.6% of their trials. What it leaves out comes from that one study.
+The models were fitted to every trial, but their surfaces are shown, here and in Study 2, only over the part of the stimulus space that the data cover well.
+The studies did not all present the same stimuli: the first of them showed stronger illusions than the others and, for the Müller-Lyer and Ebbinghaus illusions, larger differences between the targets, so that the edges of each illusion's space were seen by about 250 participants only, in about 4,000 trials per level against 10,000 to 27,000 elsewhere.
+We therefore left out, at each end of each predictor, the most extreme values that together held less than 5% of an illusion's trials (any threshold from 4% to 8% gives the same result).
+This reliable predictor space spans differences of 0.045 to 0.45 and strengths of −30 to 30 for the Müller-Lyer illusion, 0.03 to 0.30 and −45 to 45 for the Vertical-Horizontal illusion, and 0.05 to 0.50 and −1.5 to 1.5 for the Ebbinghaus illusion, and holds 94.8%, 96.3% and 95.6% of their trials.
+What it leaves out comes from that one study.
 
-Every model was also a mixture with an outlier process, to absorb contaminant responses, with a population intercept and a random intercept per participant for its proportion. Errors were coded as the upper boundary in the DDM and as the second accumulator in the race models. The models thus had between four (DDM-4, RDM) and six (LNR-6, LBA) smoothed parameters, and over 11,000 parameters each, most of them participant intercepts. The priors were the family-specific defaults of the *cogmod* package [@makowski2026cogmod], with $\mathcal{N}(0, 2)$ on the coefficients it leaves flat. The full list, and where each posterior falls within its prior, is in the supplementary materials (`analysis/1_models.qmd`).
+Every model was also a mixture with an outlier process, to absorb contaminant responses, with a population intercept and a random intercept per participant for its proportion.
+Errors were coded as the upper boundary in the DDM and as the second accumulator in the race models.
+The models thus had between four (DDM-4, RDM) and six (LNR-6, LBA) smoothed parameters, and over 11,000 parameters each, most of them participant intercepts.
+The priors were the family-specific defaults of the *cogmod* package [@makowski2026cogmod], with $\mathcal{N}(0, 2)$ on the coefficients it leaves flat.
+The full list, and where each posterior falls within its prior, is in the supplementary materials (`analysis/1_models.qmd`).
 
 ### Estimation
 
-Each model was fitted separately to each illusion, which makes 21 fits. They were fitted with *brms* 2.21.0 [@burkner2017brms] and *Stan* [@carpenter2017stan] through *cmdstanr*, using the likelihoods of *cogmod* 0.3.5 [@makowski2026cogmod]. Each was sampled with eight chains of 1,500 warmup and 1,000 sampling iterations (8,000 posterior draws), run as four jobs of two chains on the University of Sussex high-performance computing cluster, each chain parallelised over eight threads. One fit, LNR-6 on the Ebbinghaus illusion, was sampled with *stanli* instead of *cmdstanr*, with the same model, priors and number of iterations: with *cmdstanr*, three of its four jobs did not finish within the eight days that the cluster allows. In our tests of the two on three of the models, a chain took 0.57 to 0.72 times as long with *stanli*, and where the posterior had a single mode the two gave the same ELPD within Monte Carlo error and the same parameter curves (supplementary materials, `analysis/2_modelcomparison.qmd`).
+Each model was fitted separately to each illusion, which makes 21 fits.
+They were fitted with *brms* 2.21.0 [@burkner2017brms] and *Stan* [@carpenter2017stan] through *cmdstanr*, using the likelihoods of *cogmod* 0.3.5 [@makowski2026cogmod].
+Each was sampled with eight chains of 1,500 warmup and 1,000 sampling iterations (8,000 posterior draws), run as four jobs of two chains on the University of Sussex high-performance computing cluster, each chain parallelised over eight threads.
+One fit, LNR-6 on the Ebbinghaus illusion, was sampled with *stanli* instead of *cmdstanr*, with the same model, priors and number of iterations: with *cmdstanr*, three of its four jobs did not finish within the eight days that the cluster allows.
+In our tests of the two on three of the models, a chain took 0.57 to 0.72 times as long with *stanli*, and where the posterior had a single mode the two gave the same ELPD within Monte Carlo error and the same parameter curves (supplementary materials, `analysis/2_modelcomparison.qmd`).
 
 <!-- Every fit in the numbers below is cmdstanr but LNR-6 Ebbinghaus (stanli 0.25.0, job 11819833, combined 2026-11-29 as 11862333; analysis/server/AGENT.md 6.13). Its cmdstanr run of this series is the one whose shards 1-3 hit the 8-day wall (6.5); "0.57 to 0.72" is wall clock per chain on the same node (6.9). The last two stanli stand-ins (stanli being an alternative Stan backend) were replaced by their cmdstanr refits: RDM Vertical-Horizontal (job 11698240) on 2026-11-25, with ELPD within 1.3 of the stanli fit at three times its cost (6.1 against 2.0 days per chain), and RDM Ebbinghaus (11698242) on 2026-11-27, with ELPD within 0.0 ± 3.8 at 2.7 against 1.75 days per chain. Together they raised the total of the cost paragraph from 4,770 to 5,090 days. No other number of the text changed. Where both exist the two samplers agree (analysis/2_modelcomparison.qmd appendix). -->
 
@@ -251,9 +324,17 @@ Each model was fitted separately to each illusion, which makes 21 fits. They wer
 
 The models were judged first on whether they could be estimated, and then on how well they predicted the data.
 
-The models were estimated by Markov chain Monte Carlo, in which several independent chains explore the parameter space and should all end up sampling the same posterior distribution. When they do not, the fit has no single set of estimates to interpret. A fit was considered converged if its chains agreed. That meant a rank-normalised split $\hat{R}$ [@vehtari2021rank] of at most 1.05 on every population-level parameter (the smooth coefficients, their SDs and the participant-level SDs) and of at most 1.1 on the log posterior density, a bulk effective sample size (ESS) of at least 100 on every population-level parameter, fewer than 1% divergent transitions, and all eight chains in the same region of log posterior density. Participant intercepts were left out of the $\hat{R}$ criterion, as a few participants did not mix even in otherwise sound fits (see below).
+The models were estimated by Markov chain Monte Carlo, in which several independent chains explore the parameter space and should all end up sampling the same posterior distribution.
+When they do not, the fit has no single set of estimates to interpret.
+A fit was considered converged if its chains agreed.
+That meant a rank-normalised split $\hat{R}$ [@vehtari2021rank] of at most 1.05 on every population-level parameter (the smooth coefficients, their SDs and the participant-level SDs) and of at most 1.1 on the log posterior density, a bulk effective sample size (ESS) of at least 100 on every population-level parameter, fewer than 1% divergent transitions, and all eight chains in the same region of log posterior density.
+Participant intercepts were left out of the $\hat{R}$ criterion, as a few participants did not mix even in otherwise sound fits (see below).
 
-Predictive performance was compared with the expected log pointwise predictive density (ELPD), which measures how well a model predicts trials that it was not fitted to. A higher ELPD is better, and flexibility that does not generalise to new trials does not raise it. It was estimated by Pareto-smoothed importance-sampling leave-one-out cross-validation [@vehtari2017practical; @vehtari2024pareto]. The models of an illusion are compared on the same trials, so the standard error of each difference was computed from the paired trial-wise values. The importance-sampling estimate was unreliable (Pareto $\hat{k} > 0.7$) on 0.09% to 1.49% of the trials, depending on the fit (0.15% to 0.25% for DDM-5).
+Predictive performance was compared with the expected log pointwise predictive density (ELPD), which measures how well a model predicts trials that it was not fitted to.
+A higher ELPD is better, and flexibility that does not generalise to new trials does not raise it.
+It was estimated by Pareto-smoothed importance-sampling leave-one-out cross-validation [@vehtari2017practical; @vehtari2024pareto].
+The models of an illusion are compared on the same trials, so the standard error of each difference was computed from the paired trial-wise values.
+The importance-sampling estimate was unreliable (Pareto $\hat{k} > 0.7$) on 0.09% to 1.49% of the trials, depending on the fit (0.15% to 0.25% for DDM-5).
 
 ## Results
 
@@ -263,18 +344,37 @@ Predictive performance was compared with the expected log pointwise predictive d
 
 ### Convergence
 
-Thirteen of the 21 fits converged. Only three models converged on all three illusions: DDM-4, DDM-5 and RDM. The four others failed on at least one illusion, and not on the same ones: LNR failed on the Ebbinghaus illusion only, LNR-6 on the Müller-Lyer and Ebbinghaus illusions, RDM-5 on the Müller-Lyer and Vertical-Horizontal illusions, and the LBA on all three.
+Thirteen of the 21 fits converged.
+Only three models converged on all three illusions: DDM-4, DDM-5 and RDM.
+The four others failed on at least one illusion, and not on the same ones: LNR failed on the Ebbinghaus illusion only, LNR-6 on the Müller-Lyer and Ebbinghaus illusions, RDM-5 on the Müller-Lyer and Vertical-Horizontal illusions, and the LBA on all three.
 
-The failures took two forms. In the first, the chains settled into separate modes, that is, into distinct sets of parameter values, each stable over the 1,000 sampling iterations and none left by any chain. It concerned the three models with a free start-point range, LNR-6, RDM-5 and the LBA, and only them: LNR and RDM, the same models without a start-point range, converged wherever LNR-6 and RDM-5 split into modes. In RDM-5, two of the eight chains sat about 1,650 (Müller-Lyer) and 500 (Vertical-Horizontal) units of log posterior density below the six others. In the LBA, two or three chains sat 1,400 to 1,800 units below the rest on every illusion. In LNR-6 on the Müller-Lyer illusion, the chains split four against four between two modes of almost the same density, less than half a posterior SD of log density apart. The modes disagreed on the start-point range together with other parameters. In RDM-5, they differed most in the effect of the stimulus on the start-point range and in its trade-off with the boundary, which varies with the same predictors. In LNR-6, they differed in the start-point range and in the location and scale of the correct accumulator. In the LBA, they also differed in the drift rate and variability of the error accumulator.
+The failures took two forms.
+In the first, the chains settled into separate modes, that is, into distinct sets of parameter values, each stable over the 1,000 sampling iterations and none left by any chain.
+It concerned the three models with a free start-point range, LNR-6, RDM-5 and the LBA, and only them: LNR and RDM, the same models without a start-point range, converged wherever LNR-6 and RDM-5 split into modes.
+In RDM-5, two of the eight chains sat about 1,650 (Müller-Lyer) and 500 (Vertical-Horizontal) units of log posterior density below the six others.
+In the LBA, two or three chains sat 1,400 to 1,800 units below the rest on every illusion.
+In LNR-6 on the Müller-Lyer illusion, the chains split four against four between two modes of almost the same density, less than half a posterior SD of log density apart.
+The modes disagreed on the start-point range together with other parameters.
+In RDM-5, they differed most in the effect of the stimulus on the start-point range and in its trade-off with the boundary, which varies with the same predictors.
+In LNR-6, they differed in the start-point range and in the location and scale of the correct accumulator.
+In the LBA, they also differed in the drift rate and variability of the error accumulator.
 
-A free start-point range did not fail everywhere: LNR-6 converged on the Vertical-Horizontal illusion, and RDM-5 on the Ebbinghaus illusion. Nor was its dependence on the stimulus the whole problem. A variant of RDM-5 whose start-point range did not depend on the stimulus (a population intercept and participant intercepts only) still split into two modes on the Vertical-Horizontal illusion.
+A free start-point range did not fail everywhere: LNR-6 converged on the Vertical-Horizontal illusion, and RDM-5 on the Ebbinghaus illusion.
+Nor was its dependence on the stimulus the whole problem.
+A variant of RDM-5 whose start-point range did not depend on the stimulus (a population intercept and participant intercepts only) still split into two modes on the Vertical-Horizontal illusion.
 
-The second form was a failure of adaptation, in the LNR on the Ebbinghaus illusion. During warmup, the sampler tunes the size of its steps to the posterior. Here the step size shrank to between $5 \times 10^{-5}$ and $8 \times 10^{-4}$, one to two orders of magnitude below that of the same model on the other illusions, and the chains never reached a common distribution (population $\hat{R}$ = 4.88, with one chain far from all the others). This happened with 1,000 and with 1,500 warmup iterations, and across three versions of *cogmod*. LNR-6 failed in the same way on that illusion: its step sizes shrank to between $9 \times 10^{-5}$ and $4 \times 10^{-4}$, and its chains did not converge either (population $\hat{R}$ = 6.14, again with one chain far from all the others). It had already failed in this way with *cmdstanr*, in an earlier fit with 1,000 warmup iterations and the previous version of *cogmod* (population $\hat{R}$ = 4.93), so that the failure does not depend on the sampler either.
+The second form was a failure of adaptation, in the LNR on the Ebbinghaus illusion.
+During warmup, the sampler tunes the size of its steps to the posterior.
+Here the step size shrank to between $5 \times 10^{-5}$ and $8 \times 10^{-4}$, one to two orders of magnitude below that of the same model on the other illusions, and the chains never reached a common distribution (population $\hat{R}$ = 4.88, with one chain far from all the others).
+This happened with 1,000 and with 1,500 warmup iterations, and across three versions of *cogmod*.
+LNR-6 failed in the same way on that illusion: its step sizes shrank to between $9 \times 10^{-5}$ and $4 \times 10^{-4}$, and its chains did not converge either (population $\hat{R}$ = 6.14, again with one chain far from all the others).
+It had already failed in this way with *cmdstanr*, in an earlier fit with 1,000 warmup iterations and the previous version of *cogmod* (population $\hat{R}$ = 4.93), so that the failure does not depend on the sampler either.
 
 <!-- LNR-6 Ebbinghaus of this series: stanli 0.25.0, job 11819833 (submitted 2026-11-24, 4 x 2 chains, 1500 + 1000), combined 11862333 and predicted 11862334 on 2026-11-29 (analysis/server/AGENT.md 6.13). Per-chain step sizes 9e-5 to 3.9e-4, treedepth 10 on 99.2% of draws, population Rhat 6.135 (sd_Participant__ndt_Intercept), Rhat of lp__ 4.60, bulk ESS min 8, 0.83% divergent; chain 8 frozen at an lp__ mean of -84,674, the other seven spread over -26,336 to -30,108. Pareto k > 0.7 on 1.49% of trials, the top of the range in Evaluation. The earlier cmdstanr fit is job 11553384 (cogmod 0.3.4, 1000 warmup + 500 draws per chain, combined 2026-10-13, 320,144 trials against 316,487 now): step sizes 9e-6 to 8e-4, population Rhat 4.93, Rhat of lp__ 3.53, one chain frozen. It is archived in models/old_20261013/ and is not one of the 21 fits. Until 2026-11-29 Figure 2 took this cell's convergence from it (`earlier_fits` in analysis/2_modelcomparison.qmd, marked ‡). The cmdstanr run of this series (asf25, 2026-10-13 refit) had shards 1-3 hit the 8-day wall and shard 4 fail the same way (6.5). -->
 
 
-The converged fits had a population $\hat{R}$ of at most 1.034, a minimum bulk ESS of 263 to 1,301, and at most 0.29% of divergent transitions. DDM-5 was the best-behaved: $\hat{R} \leq 1.016$ and a bulk ESS of at least 734 on every illusion, with at most 0.20% of divergent transitions.
+The converged fits had a population $\hat{R}$ of at most 1.034, a minimum bulk ESS of 263 to 1,301, and at most 0.29% of divergent transitions.
+DDM-5 was the best-behaved: $\hat{R} \leq 1.016$ and a bulk ESS of at least 734 on every illusion, with at most 0.20% of divergent transitions.
 
 <!-- TODO: report the participants whose own parameters still do not mix after the longer refits, even in the models that converge (DDM-4, DDM-5, LNR). No one is excluded for this, as no a priori rule picks them out. They share a profile: fast, very consistent RTs, more errors than usual, and errors no slower than correct responses. The models have two equally good explanations for them, a later non-decision time or a lower one with a different boundary or outlier rate, and cannot choose between the two. List and plots in analysis/2_modelcomparison.qmd (Convergence). Evidence in analysis/server/AGENT.md 4.10 A. -->
 
@@ -282,15 +382,31 @@ The converged fits had a population $\hat{R}$ of at most 1.034, a minimum bulk E
 
 ### Predictive Performance
 
-All the models reproduced the overall distributions of correct and error RTs closely (@fig-study1-comparison, panel B), so that they differed mostly in how well they captured the effects of the conditions. Among the models that converged on a given illusion, DDM-5 predicted best on the Müller-Lyer illusion, ahead of LNR ($\Delta$ELPD = 2,244, SE = 181), and on the Ebbinghaus illusion, ahead of RDM-5 ($\Delta$ELPD = 6,541, SE = 294). On the Vertical-Horizontal illusion, however, the two lognormal race models predicted better than DDM-5 (LNR-6: $\Delta$ELPD = 7,032, SE = 189; LNR: $\Delta$ELPD = 4,115, SE = 192). The two other models that converged everywhere, DDM-4 and RDM, ranked last and second to last among the converged models on every illusion. Adding drift variability to the DDM improved its ELPD by 13,127 to 19,554, the largest difference between two nested models in the comparison.
+All the models reproduced the overall distributions of correct and error RTs closely (@fig-study1-comparison, panel B), so that they differed mostly in how well they captured the effects of the conditions.
+Among the models that converged on a given illusion, DDM-5 predicted best on the Müller-Lyer illusion, ahead of LNR ($\Delta$ELPD = 2,244, SE = 181), and on the Ebbinghaus illusion, ahead of RDM-5 ($\Delta$ELPD = 6,541, SE = 294).
+On the Vertical-Horizontal illusion, however, the two lognormal race models predicted better than DDM-5 (LNR-6: $\Delta$ELPD = 7,032, SE = 189; LNR: $\Delta$ELPD = 4,115, SE = 192).
+The two other models that converged everywhere, DDM-4 and RDM, ranked last and second to last among the converged models on every illusion.
+Adding drift variability to the DDM improved its ELPD by 13,127 to 19,554, the largest difference between two nested models in the comparison.
 
-The advantage of LNR on the Vertical-Horizontal illusion came mostly from the errors. The ELPD is a sum over trials, so that a difference between two models can be split between them. The errors, a fifth of the trials, accounted for four fifths of the difference ($\Delta$ELPD = 3,261, SE = 126, out of 4,115), all of it on incongruent trials ($\Delta$ELPD = 3,467, SE = 112). LNR-6 gained as much on the errors ($\Delta$ELPD = 3,290, SE = 124), and predicted the correct responses better too ($\Delta$ELPD = 3,742, SE = 142). LNR also predicted the errors of the Müller-Lyer illusion better than DDM-5 ($\Delta$ELPD = 720, SE = 116), but DDM-5 more than made up for it on the correct responses ($\Delta$ELPD = 2,964, SE = 138). What DDM-5 missed was the tail of the errors. On every illusion, it predicted too many slow ones: 9.0%, 9.1% and 14.9% of the errors above 1.5 s for the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, against 7.4%, 6.7% and 10.1% in the data. LNR was closer (7.7% and 6.4% on the two illusions on which it converged).
+The advantage of LNR on the Vertical-Horizontal illusion came mostly from the errors.
+The ELPD is a sum over trials, so that a difference between two models can be split between them.
+The errors, a fifth of the trials, accounted for four fifths of the difference ($\Delta$ELPD = 3,261, SE = 126, out of 4,115), all of it on incongruent trials ($\Delta$ELPD = 3,467, SE = 112).
+LNR-6 gained as much on the errors ($\Delta$ELPD = 3,290, SE = 124), and predicted the correct responses better too ($\Delta$ELPD = 3,742, SE = 142).
+LNR also predicted the errors of the Müller-Lyer illusion better than DDM-5 ($\Delta$ELPD = 720, SE = 116), but DDM-5 more than made up for it on the correct responses ($\Delta$ELPD = 2,964, SE = 138).
+What DDM-5 missed was the tail of the errors.
+On every illusion, it predicted too many slow ones: 9.0%, 9.1% and 14.9% of the errors above 1.5 s for the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, against 7.4%, 6.7% and 10.1% in the data.
+LNR was closer (7.7% and 6.4% on the two illusions on which it converged).
 
-The two illusions also differed in how often participants made errors. On both, LNR predicted better in the conditions with 5% to 70% of errors, in which both responses are common, and DDM-5 in those with at most 2% of errors. The first held 47% of the trials of the Vertical-Horizontal illusion and 28% of those of the Müller-Lyer illusion, and the second 25% and 47%. This difference in the mix of conditions accounted for 29% to 43% of the gap between the two illusions, depending on how the stimuli were grouped into conditions. The rest was a larger advantage of LNR on the Vertical-Horizontal illusion at the same error rate.
+The two illusions also differed in how often participants made errors.
+On both, LNR predicted better in the conditions with 5% to 70% of errors, in which both responses are common, and DDM-5 in those with at most 2% of errors.
+The first held 47% of the trials of the Vertical-Horizontal illusion and 28% of those of the Müller-Lyer illusion, and the second 25% and 47%.
+This difference in the mix of conditions accounted for 29% to 43% of the gap between the two illusions, depending on how the stimuli were grouped into conditions.
+The rest was a larger advantage of LNR on the Vertical-Horizontal illusion at the same error rate.
 
 <!-- Numbers of the two paragraphs above, and of the one on the starting point below: analysis/2_modelcomparison.qmd, "Reading the Comparison" (2026-12-29). -->
 
-Three fits that did not converge had a higher ELPD than DDM-5: LNR-6 on the Müller-Lyer illusion ($\Delta$ELPD = 390, SE = 177), and the LBA on the Vertical-Horizontal ($\Delta$ELPD = 4,383, SE = 202) and Ebbinghaus illusions ($\Delta$ELPD = 439, SE = 212). Their ELPD, however, is that of a mixture of separate posterior modes, and does not belong to any one set of parameter values.
+Three fits that did not converge had a higher ELPD than DDM-5: LNR-6 on the Müller-Lyer illusion ($\Delta$ELPD = 390, SE = 177), and the LBA on the Vertical-Horizontal ($\Delta$ELPD = 4,383, SE = 202) and Ebbinghaus illusions ($\Delta$ELPD = 439, SE = 212).
+Their ELPD, however, is that of a mixture of separate posterior modes, and does not belong to any one set of parameter values.
 
 ### Effects of the Conditions on the Parameters
 
@@ -304,11 +420,17 @@ Three fits that did not converge had a higher ELPD than DDM-5: LNR-6 on the Mül
 
 <!-- TODO: the same figure for the Vertical-Horizontal and Ebbinghaus illusions, as supplementary figures (plot_all_models(preds, illusion) in analysis/2_modelcomparison.qmd). -->
 
-In no model was each manipulation confined to a parameter of its own: most surfaces vary along both axes. The evidence rates changed along a diagonal in every model, a larger objective difference offsetting a stronger illusion. In the race models, the illusion acted on the two accumulators in opposite directions, slowing the correct one and speeding up the error one.
+In no model was each manipulation confined to a parameter of its own: most surfaces vary along both axes.
+The evidence rates changed along a diagonal in every model, a larger objective difference offsetting a stronger illusion.
+In the race models, the illusion acted on the two accumulators in opposite directions, slowing the correct one and speeding up the error one.
 
-Beyond the evidence rates, which parameters the conditions acted on, and in which direction, depended on the model. DDM-4 and DDM-5 even disagreed on the direction of the effect on the starting point: as illusion strength increased, the starting point of DDM-4 moved towards the error boundary (from about 0.6 to 0.35 of the way from the error boundary to the correct one), while that of DDM-5 moved towards the correct boundary. The boundary separation of DDM-4 hardly changed (between 1.56 and 1.72), whereas that of DDM-5 narrowed by about a third. The non-decision time varied by about 90 ms in DDM-5, against about 30 ms in DDM-4 and 20 ms in RDM.
+Beyond the evidence rates, which parameters the conditions acted on, and in which direction, depended on the model.
+DDM-4 and DDM-5 even disagreed on the direction of the effect on the starting point: as illusion strength increased, the starting point of DDM-4 moved towards the error boundary (from about 0.6 to 0.35 of the way from the error boundary to the correct one), while that of DDM-5 moved towards the correct boundary.
+The boundary separation of DDM-4 hardly changed (between 1.56 and 1.72), whereas that of DDM-5 narrowed by about a third.
+The non-decision time varied by about 90 ms in DDM-5, against about 30 ms in DDM-4 and 20 ms in RDM.
 
-We then looked more closely at DDM-5, the best-predicting of the three models that converged on every illusion. @fig-study1-ddm5 shows, for the three illusions, what it predicts for each stimulus and how its five parameters vary with task difficulty and illusion strength (solid lines; the dashed lines are the linear approximation of Study 2).
+We then looked more closely at DDM-5, the best-predicting of the three models that converged on every illusion.
+@fig-study1-ddm5 shows, for the three illusions, what it predicts for each stimulus and how its five parameters vary with task difficulty and illusion strength (solid lines; the dashed lines are the linear approximation of Study 2).
 
 ![Predictions and parameters of DDM-5 as a function of illusion strength and task difficulty, and their linear approximation](figures/study2_approximation.png){#fig-study1-ddm5 apa-twocolumn="true" apa-note="Each line is one of nine levels of task difficulty, from the smallest objective difference between the targets (hardest, red) to the largest (easiest, green). Illusion strength is in the units of each illusion: negative when congruent, positive when incongruent. The first two rows (Observable Outcomes) are the error rate and the median response time of correct responses that the model predicts (not drawn where the error rate exceeds 90%), and the five others (Model Parameters) the parameters that produce them. The drift rate is positive when towards the correct response (dotted line: no drift). The starting point is a proportion of the boundary separation, from 0 at the error boundary to 1 at the correct boundary (dotted line: half-way). Each column covers the reliable predictor space of its illusion (see Methods). Solid lines are DDM-5 with smooth effects of the two manipulations (Study 1), dashed lines the linear-approximation model of Study 2 at the same stimuli, both at the population level. The linear model takes the objective difference as log(1 + d) for the Müller-Lyer and Vertical-Horizontal illusions and as its square root for the Ebbinghaus illusion, and illusion strength as its absolute value and its direction, so each of its curves has one segment per direction, the two meeting at no illusion, and is drawn over the range of stimuli it was fitted on."}
 
@@ -316,31 +438,81 @@ We then looked more closely at DDM-5, the best-predicting of the three models th
 
 <!-- Until 2026-11-25 this figure was study1_ddm5.png, the same without the linear models (plot_retained() in analysis/2_modelcomparison.qmd, which no longer saves it). -->
 
-The parameters varied with the conditions in the same way on the three illusions. As the illusion went from congruent to incongruent, the drift rate went from strongly towards the correct response to weakly towards it, and, for the hardest discriminations under the strongest illusions, towards the error. The boundary separation narrowed, from about 2.5 to 3.2 for congruent illusions to about 1.7 for strongly incongruent ones. The drift variability decreased, from about 2.5 to between 0.5 and 1. The starting point, close to the error boundary on congruent trials (about 0.2 to 0.3 of the way from the error boundary to the correct one), moved towards the correct boundary, the more so the harder the discrimination, and least on the Vertical-Horizontal illusion. The non-decision time lengthened, by up to about 90 ms (from about 0.28 to 0.37 s).
+The parameters varied with the conditions in the same way on the three illusions.
+As the illusion went from congruent to incongruent, the drift rate went from strongly towards the correct response to weakly towards it, and, for the hardest discriminations under the strongest illusions, towards the error.
+The boundary separation narrowed, from about 2.5 to 3.2 for congruent illusions to about 1.7 for strongly incongruent ones.
+The drift variability decreased, from about 2.5 to between 0.5 and 1.
+The starting point, close to the error boundary on congruent trials (about 0.2 to 0.3 of the way from the error boundary to the correct one), moved towards the correct boundary, the more so the harder the discrimination, and least on the Vertical-Horizontal illusion.
+The non-decision time lengthened, by up to about 90 ms (from about 0.28 to 0.37 s).
 
-In every parameter, a larger objective difference between the targets mostly shifted the curve towards stronger illusions, delaying the effect of the illusion, without changing its shape. Task difficulty and illusion strength thus acted on the same parameters, not on separate ones. Their effects were close to linear over a central range of stimuli, and became non-monotonic only at the extremes, for the hardest discriminations under the strongest incongruent illusions, where the error rate approaches its ceiling.
+In every parameter, a larger objective difference between the targets mostly shifted the curve towards stronger illusions, delaying the effect of the illusion, without changing its shape.
+Task difficulty and illusion strength thus acted on the same parameters, not on separate ones.
+Their effects were close to linear over a central range of stimuli, and became non-monotonic only at the extremes, for the hardest discriminations under the strongest incongruent illusions, where the error rate approaches its ceiling.
 
-The starting point ran against the drift. The stronger the drift towards the correct response, the closer to the error boundary the process started (Spearman's $\rho$ = −.98, −.80 and −.96 across the stimuli of the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions). To see what this did in the model, we compared the speed of errors with that of correct responses among similar stimuli, after removing each participant's own mean speed. We then computed the same difference from the population-level parameters of DDM-5, first as estimated, and then with the starting point placed half-way and the other parameters unchanged. On congruent trials, errors were about as fast as correct responses (1% and 8% slower for the Müller-Lyer and Vertical-Horizontal illusions, 7% faster for the Ebbinghaus illusion). DDM-5 reproduced this with the starting point that it estimated (2% and 10% slower, 11% faster). With the starting point half-way, its errors would have been 149%, 65% and 71% slower. In DDM-4, which has no drift variability, the starting point instead followed the relative speed of the errors: the slower they were, compared with correct responses, the closer it was to the correct boundary ($\rho$ = .93, .89 and .64).
+The starting point ran against the drift.
+The stronger the drift towards the correct response, the closer to the error boundary the process started (Spearman's $\rho$ = −.98, −.80 and −.96 across the stimuli of the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions).
+To see what this did in the model, we compared the speed of errors with that of correct responses among similar stimuli, after removing each participant's own mean speed.
+We then computed the same difference from the population-level parameters of DDM-5, first as estimated, and then with the starting point placed half-way and the other parameters unchanged.
+On congruent trials, errors were about as fast as correct responses (1% and 8% slower for the Müller-Lyer and Vertical-Horizontal illusions, 7% faster for the Ebbinghaus illusion).
+DDM-5 reproduced this with the starting point that it estimated (2% and 10% slower, 11% faster).
+With the starting point half-way, its errors would have been 149%, 65% and 71% slower.
+In DDM-4, which has no drift variability, the starting point instead followed the relative speed of the errors: the slower they were, compared with correct responses, the closer it was to the correct boundary ($\rho$ = .93, .89 and .64).
 
 ### Computational Cost
 
-Depending on the model and the illusion, a chain took 1.7 to 8.2 days on average, on eight threads (@fig-study1-comparison). DDM-5 was among the cheapest models (1.9 to 3.1 days per chain, depending on the illusion), and RDM-5 the most expensive (4.9 to 8.2 days). Together, the 21 fits took about 5,350 days of computation, about 15 years, on a single core, not counting the repeated, failed and test runs. <!-- The single-core figure assumes that within-chain threading scales linearly, close to what was measured (analysis/server/AGENT.md 4.4.1). Numbers from the table under the comparison figure in analysis/2_modelcomparison.qmd ("Figures for the Paper"). --> <!-- TODO: say what made this tractable (within-chain parallelism on a cluster, the cogmod likelihoods). -->
+Depending on the model and the illusion, a chain took 1.7 to 8.2 days on average, on eight threads (@fig-study1-comparison).
+DDM-5 was among the cheapest models (1.9 to 3.1 days per chain, depending on the illusion), and RDM-5 the most expensive (4.9 to 8.2 days).
+Together, the 21 fits took about 5,350 days of computation, about 15 years, on a single core, not counting the repeated, failed and test runs.
+<!-- The single-core figure assumes that within-chain threading scales linearly, close to what was measured (analysis/server/AGENT.md 4.4.1). Numbers from the table under the comparison figure in analysis/2_modelcomparison.qmd ("Figures for the Paper"). -->
+<!-- TODO: say what made this tractable (within-chain parallelism on a cluster, the cogmod likelihoods). -->
 
 ## Discussion
 
-Most of the models were unstable across the three illusions. Four of the seven failed to converge on at least one illusion, and which one varied from model to model, so that a model that behaved well on one illusion could not be trusted on another. Only DDM-4, DDM-5 and RDM converged on all three. Of these, DDM-5 predicted the data far better than the other two on every illusion, and better than every converged model on two of the three. Its parameters also varied with the conditions in the same way on the three illusions, smoothly, and non-monotonically only at the extremes of the stimulus space. We therefore retained DDM-5 for Study 2. Its main weakness is the Vertical-Horizontal illusion, on which both lognormal race models predicted better.
+Most of the models were unstable across the three illusions.
+Four of the seven failed to converge on at least one illusion, and which one varied from model to model, so that a model that behaved well on one illusion could not be trusted on another.
+Only DDM-4, DDM-5 and RDM converged on all three.
+Of these, DDM-5 predicted the data far better than the other two on every illusion, and better than every converged model on two of the three.
+Its parameters also varied with the conditions in the same way on the three illusions, smoothly, and non-monotonically only at the extremes of the stimulus space.
+We therefore retained DDM-5 for Study 2.
+Its main weakness is the Vertical-Horizontal illusion, on which both lognormal race models predicted better.
 
-The advantage of the lognormal race models on this illusion says something about how the two families describe errors. In a DDM, evidence for one response is evidence against the other, so that the same drift rate, and the same variability of it, set the RTs of both correct responses and errors. In a race model, the errors have an accumulator of their own and, in the LNR, a location and a scale of their own, so that their RTs can be described without changing those of the correct responses. This freedom matters most where both responses are common. The error rate of the Vertical-Horizontal illusion rises more gradually with illusion strength than that of the Müller-Lyer illusion (@fig-study1-ddm5), which puts more of its trials in such conditions. This is only part of the explanation, however, as it accounts for less than half of the difference between the two illusions, and our data do not say where the rest comes from. Nor can we say that the advantage is specific to the Vertical-Horizontal illusion. LNR and LNR-6 did not converge on the Ebbinghaus illusion, which has as many trials in these conditions (49%), so that the contrast rests on the Müller-Lyer illusion alone.
+The advantage of the lognormal race models on this illusion says something about how the two families describe errors.
+In a DDM, evidence for one response is evidence against the other, so that the same drift rate, and the same variability of it, set the RTs of both correct responses and errors.
+In a race model, the errors have an accumulator of their own and, in the LNR, a location and a scale of their own, so that their RTs can be described without changing those of the correct responses.
+This freedom matters most where both responses are common.
+The error rate of the Vertical-Horizontal illusion rises more gradually with illusion strength than that of the Müller-Lyer illusion (@fig-study1-ddm5), which puts more of its trials in such conditions.
+This is only part of the explanation, however, as it accounts for less than half of the difference between the two illusions, and our data do not say where the rest comes from.
+Nor can we say that the advantage is specific to the Vertical-Horizontal illusion.
+LNR and LNR-6 did not converge on the Ebbinghaus illusion, which has as many trials in these conditions (49%), so that the contrast rests on the Müller-Lyer illusion alone.
 
-The failures are informative too. With every parameter free to vary with the conditions, the start-point range of the race models was not identified on these data: the chains split into separate modes in all three models that estimated it, each on at least one illusion, and only models that fixed it converged on all three illusions (see the General Discussion). A model with a better ELPD is therefore not necessarily a model whose parameters can be interpreted: three of the fits that predicted better than DDM-5 had no single set of estimates.
+The failures are informative too.
+With every parameter free to vary with the conditions, the start-point range of the race models was not identified on these data: the chains split into separate modes in all three models that estimated it, each on at least one illusion, and only models that fixed it converged on all three illusions (see the General Discussion).
+A model with a better ELPD is therefore not necessarily a model whose parameters can be interpreted: three of the fits that predicted better than DDM-5 had no single set of estimates.
 
-The comparison also shows that the answer to the question of which parameters an illusion acts on depends on the model that is fitted. Two closely related models, DDM-4 and DDM-5, disagreed even on the direction of an effect.
+The comparison also shows that the answer to the question of which parameters an illusion acts on depends on the model that is fitted.
+Two closely related models, DDM-4 and DDM-5, disagreed even on the direction of an effect.
 
-That effect, on the starting point, also shows how a parameter can be misread. In most applications, the starting point stands for a preference for one of the responses before any evidence comes in. This cannot be its meaning here. The two boundaries are the correct response and the error, and the stimuli were presented in random order, so that participants could not favour either before seeing the stimulus, and a prior preference would leave the starting point half-way. Nor does the starting point of DDM-5 look like an early, automatic pull of the illusion, of the kind assumed by models of conflict tasks [@ulrich2015automatic]. Such a pull would bring it closer to the error boundary on incongruent trials, and it moved the other way.
+That effect, on the starting point, also shows how a parameter can be misread.
+In most applications, the starting point stands for a preference for one of the responses before any evidence comes in.
+This cannot be its meaning here.
+The two boundaries are the correct response and the error, and the stimuli were presented in random order, so that participants could not favour either before seeing the stimulus, and a prior preference would leave the starting point half-way.
+Nor does the starting point of DDM-5 look like an early, automatic pull of the illusion, of the kind assumed by models of conflict tasks [@ulrich2015automatic].
+Such a pull would bring it closer to the error boundary on incongruent trials, and it moved the other way.
 
-It is better understood together with the variability of the drift rate. When the drift rate varies from trial to trial, the trials on which it happens to be weak are both slower and more often wrong, which makes errors slower than correct responses [@ratcliff2008diffusion]. Drift variability was highest on congruent trials, where the errors were in fact about as fast as the correct responses. A start close to the error boundary reconciles the two, as the few errors are then made early, before the drift has carried the process away. DDMs usually produce fast errors with a starting point that varies from trial to trial [@ratcliff2008diffusion]. We had to fix this variability at zero (see Models), and the mean starting point may have taken over its role. This also explains why the two models disagreed: with no drift variability to compensate for, the starting point of DDM-4 only had to follow the relative speed of the errors, which were faster than correct responses on the incongruent trials of the Müller-Lyer illusion. In DDM-5, the starting point and the drift variability should therefore be read as a joint description of the RT distributions, and not as two separate effects of the illusion. The drift rate, which changed in the same direction in both models, is a safer basis for interpreting what the illusion does.
+It is better understood together with the variability of the drift rate.
+When the drift rate varies from trial to trial, the trials on which it happens to be weak are both slower and more often wrong, which makes errors slower than correct responses [@ratcliff2008diffusion].
+Drift variability was highest on congruent trials, where the errors were in fact about as fast as the correct responses.
+A start close to the error boundary reconciles the two, as the few errors are then made early, before the drift has carried the process away.
+DDMs usually produce fast errors with a starting point that varies from trial to trial [@ratcliff2008diffusion].
+We had to fix this variability at zero (see Models), and the mean starting point may have taken over its role.
+This also explains why the two models disagreed: with no drift variability to compensate for, the starting point of DDM-4 only had to follow the relative speed of the errors, which were faster than correct responses on the incongruent trials of the Müller-Lyer illusion.
+In DDM-5, the starting point and the drift variability should therefore be read as a joint description of the RT distributions, and not as two separate effects of the illusion.
+The drift rate, which changed in the same direction in both models, is a safer basis for interpreting what the illusion does.
 
-In DDM-5, task difficulty and illusion strength did not act on separate parameters, but on the same ones, and over most of the stimulus space a larger objective difference mostly offset the effect of the illusion. Their effects were also close to linear over a central range of stimuli. This suggests that, within that range, linear effects of the two manipulations and of their interaction could replace the smooths, giving each parameter a handful of interpretable coefficients instead of a surface. Study 2 tests this.
+In DDM-5, task difficulty and illusion strength did not act on separate parameters, but on the same ones, and over most of the stimulus space a larger objective difference mostly offset the effect of the illusion.
+Their effects were also close to linear over a central range of stimuli.
+This suggests that, within that range, linear effects of the two manipulations and of their interaction could replace the smooths, giving each parameter a handful of interpretable coefficients instead of a surface.
+Study 2 tests this.
 
 # Study 2: Individual-Level Indices 
 
@@ -352,13 +524,37 @@ In DDM-5, task difficulty and illusion strength did not act on separate paramete
 
 ### Specification of the Linear Models
 
-Study 2 replaced the smooth surfaces of DDM-5 with linear effects of task difficulty and illusion strength, so that each effect is a single coefficient, which can also vary from one participant to the next. How the two predictors entered these effects was decided before fitting them, from the DDM-5 fits of Study 1 (`analysis/3_linearmodels.qmd`). For each parameter, we took its population-level surface over task difficulty and illusion strength, on the scale on which its linear effects act (through its link function), and measured how much of it a linear model of a given form reproduces: the R² of the surface regressed on the terms of that form, at the stimuli shown in the studies and weighted by their number of trials. Since a model is only as linear as its least linear parameter, each form was judged by its worst parameter.
+Study 2 replaced the smooth surfaces of DDM-5 with linear effects of task difficulty and illusion strength, so that each effect is a single coefficient, which can also vary from one participant to the next.
+How the two predictors entered these effects was decided before fitting them, from the DDM-5 fits of Study 1 (`analysis/3_linearmodels.qmd`).
+For each parameter, we took its population-level surface over task difficulty and illusion strength, on the scale on which its linear effects act (through its link function), and measured how much of it a linear model of a given form reproduces: the R² of the surface regressed on the terms of that form, at the stimuli shown in the studies and weighted by their number of trials.
+Since a model is only as linear as its least linear parameter, each form was judged by its worst parameter.
 
-Illusion strength coded as one signed variable, as in Study 1, together with task difficulty and their interaction, left 15% to 24% of the variance of the least linear parameter unexplained (R² = .76 to .85). We therefore coded strength as its absolute value, with a second variable for its direction, coded +0.5 when the illusion conflicted with the correct response and −0.5 when it facilitated it, which entered the model only through its interactions with strength (and with strength and task difficulty). This gives each direction of the illusion its own slope, and the two meet at zero strength. The least linear parameter then reached R² = .87 to .89. Letting the two directions also differ at zero strength, with a main effect of direction and its interaction with task difficulty, would have raised it to .89 to .92, as the effect of the illusion is steepest at weak strengths, which two straight lines can follow more closely by not meeting there. We did not do so: a weak illusion in one direction and a weak illusion in the other are nearly the same stimulus, and the same one at zero strength, so a parameter cannot jump between them, and such a jump would only reflect the approximation of a curve by straight lines. These R² were computed, and the linear models fitted, over the reliable predictor space of each illusion (see the Methods of Study 1).
+Illusion strength coded as one signed variable, as in Study 1, together with task difficulty and their interaction, left 15% to 24% of the variance of the least linear parameter unexplained (R² = .76 to .85).
+We therefore coded strength as its absolute value, with a second variable for its direction, coded +0.5 when the illusion conflicted with the correct response and −0.5 when it facilitated it, which entered the model only through its interactions with strength (and with strength and task difficulty).
+This gives each direction of the illusion its own slope, and the two meet at zero strength.
+The least linear parameter then reached R² = .87 to .89.
+Letting the two directions also differ at zero strength, with a main effect of direction and its interaction with task difficulty, would have raised it to .89 to .92, as the effect of the illusion is steepest at weak strengths, which two straight lines can follow more closely by not meeting there.
+We did not do so: a weak illusion in one direction and a weak illusion in the other are nearly the same stimulus, and the same one at zero strength, so a parameter cannot jump between them, and such a jump would only reflect the approximation of a curve by straight lines.
+These R² were computed, and the linear models fitted, over the reliable predictor space of each illusion (see the Methods of Study 1).
 
-Both predictors are physical quantities, the lengths of lines for the Müller-Lyer and Vertical-Horizontal illusions and the sizes of circles for the Ebbinghaus illusion, whose perceived magnitude need not be proportional to them, nor follow the same law from one illusion to the next. We therefore searched power transformations of each, and, for the difference, the logarithm of the ratio of the two targets, log(1 + d), which Weber's law predicts if each target is encoded with noise proportional to its size. Among the square root and the two logarithms, and counting only a transformation that improved both the worst and the mean R² of the five parameters, the best was log(1 + d) with the square root of the absolute strength for the Müller-Lyer illusion, the square root of the difference for the Vertical-Horizontal illusion, and the square roots of both for the Ebbinghaus illusion. The gains were small (0.018 to 0.030 in R²) and close to the best of the full search, and they came from the boundary separation, the bias, the drift variability and the non-decision time rather than from the drift rate, which was close to linear untransformed (R² = .97 to .99). Since they were measured on the surfaces of another model, the transformations were not adopted on this basis. The models were fitted untransformed first, and two transformed variants, one with the best transformation of each illusion and one with log(1 + d) on all three, were fitted after them and compared on the data, with a third, the square root of the difference with the absolute strength untransformed, for the Müller-Lyer and Ebbinghaus illusions (for the Vertical-Horizontal illusion, it is the best transformation). For each illusion, we retained the coding with the highest expected log predictive density (PSIS-LOO): log(1 + d) with the absolute strength untransformed for the Müller-Lyer and Vertical-Horizontal illusions, and the square root of the difference with the absolute strength untransformed for the Ebbinghaus illusion. The model is otherwise the same for the three illusions. The Ebbinghaus illusion is also the only one whose difference is defined on areas (of the inner circles) rather than on lengths, although this does not in itself predict a square root, since a ratio of areas and a ratio of diameters give the same coding under Weber's law once rescaled.
+Both predictors are physical quantities, the lengths of lines for the Müller-Lyer and Vertical-Horizontal illusions and the sizes of circles for the Ebbinghaus illusion, whose perceived magnitude need not be proportional to them, nor follow the same law from one illusion to the next.
+We therefore searched power transformations of each, and, for the difference, the logarithm of the ratio of the two targets, log(1 + d), which Weber's law predicts if each target is encoded with noise proportional to its size.
+Among the square root and the two logarithms, and counting only a transformation that improved both the worst and the mean R² of the five parameters, the best was log(1 + d) with the square root of the absolute strength for the Müller-Lyer illusion, the square root of the difference for the Vertical-Horizontal illusion, and the square roots of both for the Ebbinghaus illusion.
+The gains were small (0.018 to 0.030 in R²) and close to the best of the full search, and they came from the boundary separation, the bias, the drift variability and the non-decision time rather than from the drift rate, which was close to linear untransformed (R² = .97 to .99).
+Since they were measured on the surfaces of another model, the transformations were not adopted on this basis.
+The models were fitted untransformed first, and two transformed variants, one with the best transformation of each illusion and one with log(1 + d) on all three, were fitted after them and compared on the data, with a third, the square root of the difference with the absolute strength untransformed, for the Müller-Lyer and Ebbinghaus illusions (for the Vertical-Horizontal illusion, it is the best transformation).
+For each illusion, we retained the coding with the highest expected log predictive density (PSIS-LOO): log(1 + d) with the absolute strength untransformed for the Müller-Lyer and Vertical-Horizontal illusions, and the square root of the difference with the absolute strength untransformed for the Ebbinghaus illusion.
+The model is otherwise the same for the three illusions.
+The Ebbinghaus illusion is also the only one whose difference is defined on areas (of the inner circles) rather than on lengths, although this does not in itself predict a square root, since a ratio of areas and a ratio of diameters give the same coding under Weber's law once rescaled.
 
-The difference was rescaled from −1 to 1, and the absolute strength from 0 to 1, over the range of stimuli fitted. The models also included the interval during which the fixation cross was shown before the stimulus (ISI). It was drawn on every trial from a uniform interval 0.5 s wide, whose position varied between studies, from 0.5–1.0 s to 1.0–1.5 s. Its effect was that of a variable foreperiod: within every study, correct responses were faster after a longer wait within the window (by 5 to 37 ms from its start to its end, depending on the study), while errors did not change. It therefore entered the models as its position within its study's window, from −1 at the start to 1 at the end, which was randomised from trial to trial and is not confounded with the study, as a quadratic polynomial on every parameter, the outlier proportion included. Every parameter also had a random intercept per study, for the differences between the seven studies, so that the effects of the participants were deviations from the mean of their study. Every effect of task difficulty, of illusion strength and its direction, and of their interactions, also varied by participant, with correlations between them within each parameter. The outlier proportion kept a participant intercept only.
+The difference was rescaled from −1 to 1, and the absolute strength from 0 to 1, over the range of stimuli fitted.
+The models also included the interval during which the fixation cross was shown before the stimulus (ISI).
+It was drawn on every trial from a uniform interval 0.5 s wide, whose position varied between studies, from 0.5–1.0 s to 1.0–1.5 s.
+Its effect was that of a variable foreperiod: within every study, correct responses were faster after a longer wait within the window (by 5 to 37 ms from its start to its end, depending on the study), while errors did not change.
+It therefore entered the models as its position within its study's window, from −1 at the start to 1 at the end, which was randomised from trial to trial and is not confounded with the study, as a quadratic polynomial on every parameter, the outlier proportion included.
+Every parameter also had a random intercept per study, for the differences between the seven studies, so that the effects of the participants were deviations from the mean of their study.
+Every effect of task difficulty, of illusion strength and its direction, and of their interactions, also varied by participant, with correlations between them within each parameter.
+The outlier proportion kept a participant intercept only.
 
 <!-- The figure of the specification (study2_specification.png: the R² of the codings and of the transformations) was dropped on 2026-11-25; its results are given in the text above, and in analysis/3_linearmodels.qmd. -->
 
@@ -368,9 +564,24 @@ The difference was rescaled from −1 to 1, and the absolute strength from 0 to 
 
 Draft:
 
-**Does the Illusion Game measure illusion sensitivity?** A participant who responds cautiously makes fewer errors on every trial, including those on which the illusion misleads. An index of sensitivity to an illusion could therefore merely restate how the participant responds in general. We asked whether the sensitivity estimated by the model was distinct from this response style. We took it as the point of subjective equality (PSE) of the drift rate: the physical difference between the two targets that an incongruent illusion of medium strength cancels. Unlike the raw effect of illusion strength on the drift rate, it does not depend on how fast a participant's evidence accumulates overall. The PSE was among the most reliably estimated participant-level effects (D-vour = .83 to .92), and closely matched the PSE computed from the participant's errors without any model (*r* = .87 to .92). The four parameters that describe how a participant responds whatever the stimulus (boundary separation, non-decision time, outlier proportion and drift variability) accounted together for 17% and 18% of its variance for the Müller-Lyer and Vertical-Horizontal illusions, and for 2% for the Ebbinghaus illusion. They accounted for nearly as much (14%, 12% and 2%) when taken from the models of the two other illusions, which were fitted separately, so this overlap is a difference between participants and not a trade-off between the parameters of one model. It was mostly with caution: more cautious participants were less affected by the Müller-Lyer and Vertical-Horizontal illusions (*r* = −.36 and −.35 with boundary separation), but not by the Ebbinghaus illusion (*r* = −.05). The Illusion Game thus measures a sensitivity to each illusion that is largely distinct from response style.
+**Does the Illusion Game measure illusion sensitivity?**
+A participant who responds cautiously makes fewer errors on every trial, including those on which the illusion misleads.
+An index of sensitivity to an illusion could therefore merely restate how the participant responds in general.
+We asked whether the sensitivity estimated by the model was distinct from this response style.
+We took it as the point of subjective equality (PSE) of the drift rate: the physical difference between the two targets that an incongruent illusion of medium strength cancels.
+Unlike the raw effect of illusion strength on the drift rate, it does not depend on how fast a participant's evidence accumulates overall.
+The PSE was among the most reliably estimated participant-level effects (D-vour = .83 to .92), and closely matched the PSE computed from the participant's errors without any model (*r* = .87 to .92).
+The four parameters that describe how a participant responds whatever the stimulus (boundary separation, non-decision time, outlier proportion and drift variability) accounted together for 17% and 18% of its variance for the Müller-Lyer and Vertical-Horizontal illusions, and for 2% for the Ebbinghaus illusion.
+They accounted for nearly as much (14%, 12% and 2%) when taken from the models of the two other illusions, which were fitted separately, so this overlap is a difference between participants and not a trade-off between the parameters of one model.
+It was mostly with caution: more cautious participants were less affected by the Müller-Lyer and Vertical-Horizontal illusions (*r* = −.36 and −.35 with boundary separation), but not by the Ebbinghaus illusion (*r* = −.05).
+The Illusion Game thus measures a sensitivity to each illusion that is largely distinct from response style.
 
-It did not, however, measure one sensitivity common to the three illusions. The PSE correlated .22 between the Müller-Lyer and Vertical-Horizontal illusions, and .05 and .00 between each of them and the Ebbinghaus illusion (.25, .06 and .00 after correcting for the uncertainty of the estimates). The PSE computed from the errors gave the same picture (.25, −.03 and −.04), and so did each of the five largest studies taken alone (.17 to .26 for the first pair, −.18 to .14 for the two others). About half of the correlation between the Müller-Lyer and Vertical-Horizontal sensitivities was shared with the general parameters (*r* = .12 once these were partialled out). By comparison, boundary separation correlated .82 to .86 across illusions, the non-decision time .61 to .65, and the baseline drift rate .48 to .53. What participants carried from one illusion to the next was how they responded, not how much each illusion affected them.
+It did not, however, measure one sensitivity common to the three illusions.
+The PSE correlated .22 between the Müller-Lyer and Vertical-Horizontal illusions, and .05 and .00 between each of them and the Ebbinghaus illusion (.25, .06 and .00 after correcting for the uncertainty of the estimates).
+The PSE computed from the errors gave the same picture (.25, −.03 and −.04), and so did each of the five largest studies taken alone (.17 to .26 for the first pair, −.18 to .14 for the two others).
+About half of the correlation between the Müller-Lyer and Vertical-Horizontal sensitivities was shared with the general parameters (*r* = .12 once these were partialled out).
+By comparison, boundary separation correlated .82 to .86 across illusions, the non-decision time .61 to .65, and the baseline drift rate .48 to .53.
+What participants carried from one illusion to the next was how they responded, not how much each illusion affected them.
 
 Points for the Discussion, from the same section:
 - Reliability here is the precision of the estimates within one session (D-vour). Whether a participant's sensitivity to an illusion is stable over time is not tested.
