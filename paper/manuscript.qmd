@@ -173,7 +173,7 @@ General introduction TODO.
 
 One pervasive issue of the illusion literature is paradigmatic.
 In adjacent fields, such as executive functions or attention, the reliability of classical tasks has been directly scrutinised [and often found wanting, @hedge2018reliability].
-With some exceptions [@cretenoud2021individual; @mazuz2023btpi], illusion tasks have received less of this attention, and one of the reason is the types of paradigms the field typically employs.
+With some exceptions [@cretenoud2021individual; @mazuz2023btpi], illusion tasks have received less of this attention, and one of the reasons is the types of paradigms the field typically employs.
 Visual illusions have mostly been studied through participants' reports of their own perception: observers are asked to adjust one target until it appears to match another, to estimate a target's physical properties, or to say whether two identical targets look different [@grzeczkowski2018perception; @cretenoud2020individual]. 
 These procedures measure how much an illusion subjectively distorts appearance, but they primarily rely on metacognitive judgements, for which observers have to reflect on their own conscious experience and report it. 
 Such judgements are typically influenced by each observer's decision criterion (e.g., for when two targets count as looking the same), which cannot be told apart from the percept itself [@skottun2014subjective]. 
@@ -182,47 +182,50 @@ Moreover, most studies make inferences based on a single illusion (or a handful,
 ## The Illusion Game
 
 The Illusion Game paradigm [@makowski2023novel] takes the opposite approach: instead of asking participants how an illusion is consciously experienced, it measures how much an illusion interferes with their performance in an objective perceptual task. 
-Critically, participants are not asked about the illusion itself, they are asked to compare two targets (e.g., which of two lines is longer) and are explicitly told not to get distracted by the rest of the stimulus.
+Critically, participants are not asked about the illusion itself: they are asked to compare two targets (e.g., which of two lines is longer), and are explicitly told not to get distracted by the rest of the stimulus.
 Gamified mechanisms (mainly, a score presented after each block that participants try to beat) are used to sustain motivation and goal compliance throughout the task.
 The Illusion Game can be seen as an indirect - but potentially less biased by layers of metacognitive processes - measure of one's involuntary and automatic susceptibility to visual illusions.
 
-The paradigm relies on a parametric framework for generating illusions, implemented in the open-source software *Pyllusion* [@makowski2021parametric], that operationalizes various (classical) illusions as *targets* whose perception is biased by some contextual features. 
+The paradigm relies on a parametric framework for generating illusions, implemented in the open-source software *Pyllusion* [@makowski2021parametric], which operationalises various classical illusions as *targets* whose perception is biased by contextual features. 
 In the Müller-Lyer illusion, for instance, two horizontal lines (the targets) appear longer or shorter depending on the angle of the fins at their ends (the context). 
 Each illusion can thus be described and manipulated by two parameters. 
-*Task difficulty* is the objective difference between the targets (e.g., how much longer one line really is than the other): the smaller the difference, the harder the perceptual discrimination is (independently of the illusion). 
+*Task difficulty* is set by the objective difference between the targets (e.g., how much longer one line really is than the other): the smaller the difference, the harder the perceptual discrimination (independently of the illusion). 
 *Illusion strength* is mapped to the biasing feature of the context (e.g., the angle of the fins). 
-These two parameters can be varied continuously and independently of each other, allowing for the effect of an illusion to be quantified as a function of its strength, rather than as a single contrast between an illusory and a control stimulus. 
-This paradigms also allows the effect of illusion to be expressed in the units of the task itself, as the objective difference that an illusion of a given strength offsets.
+These two parameters can be varied continuously and independently of each other, allowing the effect of an illusion to be quantified as a function of its strength, rather than as a single contrast between an illusory and a control stimulus. 
+This also makes it possible to express the effect of an illusion in the units of the task itself, as the objective difference that an illusion of a given strength offsets.
 
-Interestingly, the illusion strength can bias perception in two directions, signified by its sign. 
-When it is positive, the illusion is *interfering* (incongruent with respect to the direction of the objective difference): it makes smaller targets look bigger and the larger ones look smaller, working against the real difference and making discrimination tasks harder. 
+Interestingly, the illusion strength can bias perception in two directions, given by its sign. 
+When it is positive, the illusion is *interfering* (incongruent with respect to the direction of the objective difference): it makes the smaller target look bigger and/or the larger one look smaller, working against the real difference and making the discrimination harder. 
 When it is negative, the illusion is *facilitating* (congruent): it exaggerates the real difference and makes the task easier. 
 A strength of zero corresponds to a neutral context.
 
-Each trial consists of a fixation cross shown for a variable interval, followed by the presentation of one stimulus (made of two illusory sets, i.e., two targets - for instance two horizontal red lines - and their biasing context - black fins at their end) and participants indicate which of the two targets is bigger or longer by pressing the corresponding arrow key. 
-They are instructed to respond "as fast as possible without making errors", a double constraint meant to limit individual differences in speed-accuracy trade-off. 
+Each trial starts with a fixation cross shown for a variable interval, followed by one stimulus, made of two targets (e.g., two horizontal red lines) and their biasing context (e.g., black fins at their ends).
+Participants indicate which of the two targets is bigger or longer by pressing the corresponding arrow key. 
+They are instructed to respond as fast as they can without making errors, a double constraint meant to limit individual differences in the speed-accuracy trade-off. 
 Each illusion type (e.g., the Müller-Lyer, or the Ebbinghaus illusion) is presented in separate blocks, in which stimuli from an orthogonal combination of a range of task difficulty levels and illusion strengths appear in random order.
 
-In its first study [@makowski2023novel], which administered ten classical illusions, the paradigm showed extremely robust effects of illusion strength, that consistently impacted performance for every illusion [@makowski2023novel]. 
-Stronger illusions increased the error rate, and modulated response times (RTs) in a non-linear fashion. 
+In its first study, which administered ten classical illusions, the paradigm showed robust effects of illusion strength on performance for every illusion [@makowski2023novel]. 
+Stronger illusions increased the error rate, and modulated response times (RTs) in a non-linear fashion.
 Participant-level sensitivities to the different illusions shared a part of their variance, which suggested a general factor of illusion sensitivity (Factor *i*), itself related to personality traits. 
-Moreover, the participant-level scores were derived from error rates alone, which can be biased by each participant's speed-accuracy criterion, and the need for a joint modelling of errors and RTs was highlighted as a necessary next step [@makowski2023novel]. 
+However, these participant-level scores were derived from error rates alone, which can be biased by each participant's speed-accuracy criterion, and the joint modelling of errors and RTs was identified as a necessary next step [@makowski2023novel]. 
 
-The paradigm has since been used in six further experiments in a shorter version based on three of the ten illusions, selected because they were among those most strongly related to Factor *i*, but also because they displayed some of the most well-behaved patterns of error rates and mean RTs, which made them prime candidates for a short version of the task.
+The paradigm has since been used in six further experiments, in a shorter version based on three illusions, selected because they were among those most strongly related to Factor *i*, and because they displayed some of the most well-behaved patterns of error rates and mean RTs.
 In the *Müller-Lyer* illusion, participants indicate which of two horizontal red lines, one above the other, is longer; the illusion strength is the angle of the black fins at the ends of the lines, which make a line look longer or shorter. 
 In the *Vertical-Horizontal* illusion, participants indicate which of two red lines, side by side, is longer regardless of their orientation; one of the lines is rotated towards the vertical, and since vertical lines look longer than horizontal lines of the same length, the angle of rotation sets the illusion strength. 
 In the *Ebbinghaus* illusion, participants indicate which of two red circles, side by side, is bigger; each is surrounded by black circles, and a target surrounded by large circles looks smaller than one surrounded by small circles, so that the illusion strength is the relative size of the surrounding circles. 
 
-Seen from decision-making research, the Illusion Game is a speeded two-alternative forced-choice task with two crossed experimental conditions. 
+Seen from decision-making research, the Illusion Game is a speeded two-alternative forced-choice task with two crossed experimental manipulations. 
 Such tasks are commonly analysed with evidence accumulation models (also known as sequential sampling models), which describe a decision process as evidence building up to a threshold, and account for the choice and its RT together. 
 These models offer a principled way to decompose the observed behaviour into latent cognitive components of the decision process, and to map experimental manipulations onto them.
 Task difficulty is a manipulation of stimulus discriminability, which these models usually expect to affect the rate at which evidence accumulates [@ratcliff2008diffusion]. 
 The mechanism of illusion strength is more uncertain. 
 To our knowledge, only a limited number of studies have applied these models to visual illusions, mainly the Müller-Lyer illusion, which they also described as a bias in the accumulation of evidence, with or without a shift of the starting point [@schwarz2020muller; @sanchezfuenzalida2023predictions].
 
-However, hypotheses can be drawn from an adjacent, yet not often linked field - that of cognitive control psychometric tasks. 
-Although it is not yet known whether it shares the same underlying neurocognitive basis, the Illusion Game effectively resembles the congruency manipulation of conflict tasks such as the Stroop or flanker tasks, except that it varies continuously rather than taking two values.
+However, hypotheses can be drawn from an adjacent, yet not often linked field (illusions being more often studied in domains such as perception or vision) - that of cognitive control tasks. 
+Although it is not yet known whether they share the same underlying neurocognitive basis, interference-based illusion paradigms like the Illusion Game effectively resemble conflict tasks such as the Stroop or flanker tasks.
 @schwarz2020muller drew this parallel for the Müller-Lyer illusion, treating the fins as an irrelevant attribute that is either congruent or incongruent with the relevant one (the length of the lines).
+Like most traditional conflict tasks, their design had only two conditions (incongruent and congruent), whereas the continuous manipulation of illusion strength in the Illusion Game opens modelling opportunities to examine the dynamics of its effect.
+
 There is however a key conceptual difference between standard conflict tasks and the Illusion Game. 
 In conflict tasks, the irrelevant information is itself associated with a response (e.g., the word "RED" printed in blue calls for the answer "red", and flankers pointing to the left call for a left key press), which has been modelled as an early, automatic activation that pushes the decision towards that response before fading [@ulrich2015automatic].
 <!-- Standard models, in which the drift rate is constant within a trial, struggle to produce this pattern, which has led to models in which the evidence changes as the trial unfolds [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy]. [Is it also the case for collapsing bounds?] -->
@@ -517,6 +520,7 @@ This also explains why the two models disagreed: with no drift variability to co
 @schwarz2020muller observed the same pattern with this illusion, the errors that it induced being most frequent among the fastest responses, and accounted for it in the same way as DDM-4.
 Their model, which has no drift variability either, brings the starting point closer to the response that the fins suggest, which they interpreted as a response bias.
 On our data, the direction of this shift reversed once the drift rate could vary from trial to trial, so that this interpretation depends on the model.
+@sanchezfuenzalida2023predictions, whose diffusion model included trial-to-trial variability of the drift rate, likewise found that the Müller-Lyer illusion shifted the starting point little and, if anything, away from the response that the fins suggest.
 In DDM-5, the starting point and the drift variability should therefore be read as a joint description of the RT distributions, and not as two separate effects of the illusion.
 The drift rate, which changed in the same direction in both models, is a safer basis for interpreting what the illusion does.
 
