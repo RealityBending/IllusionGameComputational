@@ -165,6 +165,7 @@ General introduction TODO.
 
 - Visual illusions are not mere tricks or perceptual artifacts.
 - They offer a window into how the brain constructs conscious perception, and have been reframed, within predictive accounts, as cases in which prior knowledge outweighs the sensory evidence [@notredame2014visual; @nour2015perception].
+- Mixed evidence about links with higher order traits.
 - Illusions also have great psychometric potential: they yield robust and consistent effects.
 - and yet fundamental questions remain about their underlying mechanisms, and about how and why their effects vary between individuals and between illusions.
 
@@ -172,7 +173,7 @@ General introduction TODO.
 
 One pervasive issue of the illusion literature is paradigmatic.
 In adjacent fields, such as executive functions or attention, the reliability of classical tasks has been directly scrutinised [and often found wanting, @hedge2018reliability].
-With some exceptions [@cretenoud2021individual; @mazuz2023btpi], illusion tasks have received less of this attention, and of the reason is the types of paradigms the field typically employs.
+With some exceptions [@cretenoud2021individual; @mazuz2023btpi], illusion tasks have received less of this attention, and one of the reason is the types of paradigms the field typically employs.
 Visual illusions have mostly been studied through participants' reports of their own perception: observers are asked to adjust one target until it appears to match another, to estimate a target's physical properties, or to say whether two identical targets look different [@grzeczkowski2018perception; @cretenoud2020individual]. 
 These procedures measure how much an illusion subjectively distorts appearance, but they primarily rely on metacognitive judgements, for which observers have to reflect on their own conscious experience and report it. 
 Such judgements are typically influenced by each observer's decision criterion (e.g., for when two targets count as looking the same), which cannot be told apart from the percept itself [@skottun2014subjective]. 
@@ -223,11 +224,11 @@ However, hypotheses can be drawn from an adjacent, yet not often linked field - 
 Although it is not yet known whether it shares the same underlying neurocognitive basis, the Illusion Game effectively resembles the congruency manipulation of conflict tasks such as the Stroop or flanker tasks, except that it varies continuously rather than taking two values.
 @schwarz2020muller drew this parallel for the Müller-Lyer illusion, treating the fins as an irrelevant attribute that is either congruent or incongruent with the relevant one (the length of the lines).
 There is however a key conceptual difference between standard conflict tasks and the Illusion Game. 
-In conflict tasks, the irrelevant information is itself associated with a response (e.g., the word "RED" printed in blue calls for the answer "red", and flankers pointing to the left call for a left key press), which has been modelled as an early, automatic activation, which pushes the decision towards that response before fading [@ulrich2015automatic].
+In conflict tasks, the irrelevant information is itself associated with a response (e.g., the word "RED" printed in blue calls for the answer "red", and flankers pointing to the left call for a left key press), which has been modelled as an early, automatic activation that pushes the decision towards that response before fading [@ulrich2015automatic].
 <!-- Standard models, in which the drift rate is constant within a trial, struggle to produce this pattern, which has led to models in which the evidence changes as the trial unfolds [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy]. [Is it also the case for collapsing bounds?] -->
 The context of an illusion, in contrast, is not associated with a response in the same way: it changes how the targets themselves look, and could therefore act on the evidence that is accumulated for the whole trial, rather than (briefly) compete with it. 
-The diffusion model of @schwarz2020muller points in this direction, as the illusion contributed to the drift rate throughout the trial, but it also lowered the decision threshold, leaving open whether an illusion acts on the evidence alone. 
-This supports the point that two experimental conditions, such as task difficulty and illusion strength, are orthogonal by design does not imply that they affect separate cognitive processes.
+The diffusion model of @schwarz2020muller partly points in this direction, as the illusion impacted the drift rate, but it also modulated the starting point, suggesting that the illusion did not act on the evidence alone.
+This illustrates that two manipulations being orthogonal by design, as task difficulty and illusion strength are, does not imply that they affect separate cognitive processes.
 Whether their effects can be told apart, and which components of the decision process each of them acts on, is an empirical question, and one that the present study addresses.
 
 In summary, the effects of illusions on behaviour are well established, but how they arise, and how to measure them reliably in individuals, is not.
