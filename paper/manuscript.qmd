@@ -26,7 +26,7 @@ author:
     email: A.Neves@sussex.ac.uk
     affiliations:
       - ref: id1
-  # reviewers? kianté, hirst, geller
+  # reviewers? kianté, hirst, geller, Yarden Mazuz
 author-note:
   disclosures:
     gratitude: null
@@ -228,7 +228,6 @@ Like most traditional conflict tasks, their design had only two conditions (inco
 
 There is however a key conceptual difference between standard conflict tasks and the Illusion Game. 
 In conflict tasks, the irrelevant information is itself associated with a response (e.g., the word "RED" printed in blue calls for the answer "red", and flankers pointing to the left call for a left key press), which has been modelled as an early, automatic activation that pushes the decision towards that response before fading [@ulrich2015automatic].
-<!-- Standard models, in which the drift rate is constant within a trial, struggle to produce this pattern, which has led to models in which the evidence changes as the trial unfolds [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy]. [Is it also the case for collapsing bounds?] -->
 The context of an illusion, in contrast, is not associated with a response in the same way: it changes how the targets themselves look, and could therefore act on the evidence that is accumulated for the whole trial, rather than (briefly) compete with it. 
 The diffusion model of @schwarz2020muller partly points in this direction, as the illusion impacted the drift rate, but it also modulated the starting point, suggesting that the illusion did not act on the evidence alone.
 This illustrates that two manipulations being orthogonal by design, as task difficulty and illusion strength are, does not imply that they affect separate cognitive processes.
@@ -241,21 +240,24 @@ The Illusion Game offers a prime opportunity to address these gaps, as it crosse
 
 ## The Present Studies
 
-The present work pools the data of seven studies that used the Illusion Game, about 2,200 participants and over 300,000 trials for each of three illusions, and models errors and RTs jointly with evidence accumulation models.
-It has two aims: to identify which components of the decision process illusions act on in an interference paradigm such as the Illusion Game, and to derive and assess individual-level indices of illusion sensitivity from the parameters of these models.
-Study 1 compares seven Bayesian multilevel evidence accumulation models [TODO: should we say here - if true - that this has never been done this comprehensively at that scale? Or perhaps somewhere else] on whether they can be estimated reliably and on how well they predict the data.
-Rather than assigning each manipulation to one parameter in advance, and thus baking in strong assumptions in the model structure, every parameter of every model is free to vary with task difficulty and illusion strength.
-Study 2 takes the model retained in Study 1 and asks how reliable individual-level indices (extracted from the random effects) are, and what they measure: whether a participant's sensitivity to an illusion is distinct from how they respond in general (e.g., how cautiously), whether it is shared across the three illusions, as Factor *i* suggests, and whether it relates to personality traits.
+The present work pools the data of seven studies that used the Illusion Game (about 2,200 participants and over 300,000 trials for each of the three illusions), and models errors and RTs jointly with evidence accumulation models.
+It has two aims: to identify the components of the decision process that illusions act on, and to derive and assess individual-level indices of illusion sensitivity based on the parameters of these models.
+Study 1 fits seven different evidence accumulation models to each illusion in a Bayesian multilevel framework, and compares them on whether they can be estimated reliably and on how well they predict the data.
+Study 2 extracts individual-level indices from the random effects of the model retained in Study 1, and asks how reliable they are and what they measure, i.e., whether a participant's sensitivity to an illusion is distinct from how they respond in general (e.g., how cautiously), whether it is shared across the three illusions, as Factor *i* suggests, and whether it relates to personality traits.
 
 # Study 1: Comparing Evidence Accumulation Models
 
 Many evidence accumulation models exist, and it is not known in advance which of them describes a new task best, nor whether its parameters can be estimated reliably.
-Study 1 compares seven of them on the three illusions, with three questions: which models can be estimated on these data, which predict them best, and which of their parameters task difficulty and illusion strength act on.
+Study 1 compares seven of them on the three illusions, and asks three questions: which models can be estimated on these data, which predict them best, and which of their parameters the two manipulations (task difficulty and illusion strength) act on (and how their effects manifest across different models and illusions).
+Importantly, rather than assigning each manipulation to one parameter in advance, and thus baking strong assumptions into the model structure, we let every parameter of every model vary with both, providing an empirical test.
 
-TODO: need to find a way to cite cogmod and SequentialSamplingModels.jl.
-Perhaps one way is to say that these models were tricky to run using the same framework and software and thus difficult to compare, and that that was made recently possible with the creation of software that offer a unified interface for specifying and fitting a wide range of evidence accumulation models.
+Comparisons of this kind have long been difficult in practice, as models of different families tended to be fitted with different software, each with its own estimation method and its own way of specifying how the parameters depend on the conditions.
+They have become easier with software that gives a common interface to a wide range of these models, such as *EMC2* [@stevenson2026bayesian] and *cogmod* [@makowski2026cogmod] in R, and *SequentialSamplingModels.jl* [@fernandez2025sequential] in Julia.
+We used *cogmod*, which adds these models to *brms* [@burkner2017brms] as response distributions of its multilevel regression models: every model is then specified in the same way and estimated with the same sampler, and any of its parameters can depend on continuous predictors.
+To our knowledge, this number of evidence accumulation models have not been systematically and statistically compared on a sample of this size before, nor with every one of their parameters free to vary with two continuous manipulations.
 
-<!-- Figures and tables of Study 1 are image files made by analysis/2_modelcomparison.qmd ("Figures for the Paper") and saved to paper/figures/. Nothing is computed here: to update them, re-render that script. The tables are figures too, for the coloured cells and so that every output format lays them out the same way. -->
+<!-- The "To our knowledge" sentence above rests on a limited search (2026-12-30) and is the authors' to confirm before submission. Scale alone is not new: von Krause, Radev and Voss (2022, Nature Human Behaviour) fitted a DDM to over a million participants, but one model only. Comparisons across families exist on smaller data (Ratcliff and Smith, 2004; Donkin et al., 2011; Tillman et al., 2020; Dutilh et al., 2019, where each team chose its own model). To check: Dao et al. (2023, arXiv 2302.10389), hierarchical LBA and DDM with regressors on three existing experiments. Of these, only Tillman et al. is in bibliography.bib. -->
+
 
 ## Methods
 
@@ -476,6 +478,11 @@ DDM-5 was among the cheapest models (1.9 to 3.1 days per chain, depending on the
 Together, the 21 fits took about 5,350 days of computation, about 15 years, on a single core, not counting the repeated, failed and test runs.
 <!-- The single-core figure assumes that within-chain threading scales linearly, close to what was measured (analysis/server/AGENT.md 4.4.1). Numbers from the table under the comparison figure in analysis/2_modelcomparison.qmd ("Figures for the Paper"). -->
 <!-- TODO: say what made this tractable (within-chain parallelism on a cluster, the cogmod likelihoods). -->
+
+None of the models compared here lets the evidence change within a trial.
+Models of conflict tasks do, because a constant drift rate struggles to produce errors that are concentrated among the fastest responses on incongruent trials [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy].
+A model with a constant drift rate can only express such an early pull as a shifted starting point, and that of DDM-5 moved the other way.
+This speaks against an early, automatic pull of the illusion, but only indirectly, and fitting a model in which the evidence changes as the trial unfolds would be the direct test.
 
 ## Discussion
 
