@@ -366,7 +366,13 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   each, with log(1 + Difference) on Ebbinghaus). For Spearman's ρ, do not use the `correlation` package's
   Bayesian Spearman: it ranks with signs kept (`ranktransform(sign = TRUE)`),
   which is not Spearman's ranking on these centred variables (ρ off by up to
-  .01). It reads
+  .01). Its "Sensitivity to the Sample" section (since 2026-12-30) adjusts
+  every variable for a random intercept per study, as
+  `correlation::cor_test(multilevel = TRUE)` does: all 153 hold, none has the
+  opposite evidence, and six more have it, all with Response Lapses or the
+  outlier proportions. These keep 12 to 15% of their variance between studies
+  after the centring, because the rank-normalisation comes after it and they
+  are skewed. It reads
   those variables from `analysis/4_reliability_variables.rds`, which
   `4_reliability.qmd` writes straight after its matrix, so render that first.
   The traits are read from the studies' own repositories, as `0_preprocessing.qmd`

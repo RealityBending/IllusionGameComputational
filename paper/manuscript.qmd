@@ -219,29 +219,29 @@ Task difficulty is a manipulation of stimulus discriminability, which these mode
 The mechanism of illusion strength is more uncertain. 
 To our knowledge, only a limited number of studies have applied these models to visual illusions, mainly the Müller-Lyer illusion, which they also described as a bias in the accumulation of evidence, with or without a shift of the starting point [@schwarz2020muller; @sanchezfuenzalida2023predictions].
 
-
-
 However, hypotheses can be drawn from an adjacent, yet not often linked field - that of cognitive control psychometric tasks. 
 Although it is not yet known whether it shares the same underlying neurocognitive basis, the Illusion Game effectively resembles the congruency manipulation of conflict tasks such as the Stroop or flanker tasks, except that it varies continuously rather than taking two values.
-There is however a key difference. 
+@schwarz2020muller drew this parallel for the Müller-Lyer illusion, treating the fins as an irrelevant attribute that is either congruent or incongruent with the relevant one (the length of the lines).
+There is however a key conceptual difference between standard conflict tasks and the Illusion Game. 
 In conflict tasks, the irrelevant information is itself associated with a response (e.g., the word "RED" printed in blue calls for the answer "red", and flankers pointing to the left call for a left key press), which has been modelled as an early, automatic activation, which pushes the decision towards that response before fading [@ulrich2015automatic].
-<!-- In these tasks, incongruent trials yield slower responses and more - but often fast - errors. -->
-<!-- Standard models, in which the drift rate is constant within a trial, struggle to produce this pattern, which has led to models in which the evidence changes as the trial unfolds [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy]. This somewhat undermines our study as we did not use these models -->
+<!-- Standard models, in which the drift rate is constant within a trial, struggle to produce this pattern, which has led to models in which the evidence changes as the trial unfolds [@white2011diffusion; @ulrich2015automatic; @hedge2022strategy]. [Is it also the case for collapsing bounds?] -->
 The context of an illusion, in contrast, is not associated with a response in the same way: it changes how the targets themselves look, and could therefore act on the evidence that is accumulated for the whole trial, rather than (briefly) compete with it. 
-In addition, the fact that two experimental conditions, such as task difficulty and illusion strength, are orthogonal by design does not imply that they affect separate cognitive processes.
+The diffusion model of @schwarz2020muller points in this direction, as the illusion contributed to the drift rate throughout the trial, but it also lowered the decision threshold, leaving open whether an illusion acts on the evidence alone. 
+This supports the point that two experimental conditions, such as task difficulty and illusion strength, are orthogonal by design does not imply that they affect separate cognitive processes.
 Whether their effects can be told apart, and which components of the decision process each of them acts on, is an empirical question, and one that the present study addresses.
 
-More broadly, the effects of illusions on behaviour are well established, but how they arise, and how to measure them reliably in individuals, is not.
+In summary, the effects of illusions on behaviour are well established, but how they arise, and how to measure them reliably in individuals, is not.
 Evidence accumulation models could help with both, but large gaps remain: many model variants exist with varying assumptions and capabilities, and the parameters on which an effect is found may depend on the model chosen [TODO: perhaps consider adding a note, or perhaps just see below, where we mention that a parameter can absorb different effects, and that freeing more parameters on the same model can drastically change the effects on the parameters].
-The Illusion Game offers a good test case, as it crosses two continuous manipulations and has been administered to a large number of participants.
+The Illusion Game offers a prime opportunity to address these gaps, as it crosses two continuous manipulations and has been administered to a large number of participants.
 
 
 ## The Present Studies
 
 The present work pools the data of seven studies that used the Illusion Game, about 2,200 participants and over 300,000 trials for each of three illusions, and models errors and RTs jointly with evidence accumulation models.
-Study 1 compares seven such models, from the diffusion and race families.
-Rather than assigning each manipulation to one parameter in advance, every parameter of every model is free to vary with task difficulty and illusion strength.
-Study 2... TODO
+It has two aims: to identify which components of the decision process illusions act on in an interference paradigm such as the Illusion Game, and to derive and assess individual-level indices of illusion sensitivity from the parameters of these models.
+Study 1 compares seven Bayesian multilevel evidence accumulation models [TODO: should we say here - if true - that this has never been done this comprehensively at that scale? Or perhaps somewhere else] on whether they can be estimated reliably and on how well they predict the data.
+Rather than assigning each manipulation to one parameter in advance, and thus baking in strong assumptions in the model structure, every parameter of every model is free to vary with task difficulty and illusion strength.
+Study 2 takes the model retained in Study 1 and asks how reliable individual-level indices (extracted from the random effects) are, and what they measure: whether a participant's sensitivity to an illusion is distinct from how they respond in general (e.g., how cautiously), whether it is shared across the three illusions, as Factor *i* suggests, and whether it relates to personality traits.
 
 # Study 1: Comparing Evidence Accumulation Models
 
@@ -513,6 +513,9 @@ A start close to the error boundary reconciles the two, as the few errors are th
 DDMs usually produce fast errors with a starting point that varies from trial to trial [@ratcliff2008diffusion].
 We had to fix this variability at zero (see Models), and the mean starting point may have taken over its role.
 This also explains why the two models disagreed: with no drift variability to compensate for, the starting point of DDM-4 only had to follow the relative speed of the errors, which were faster than correct responses on the incongruent trials of the Müller-Lyer illusion.
+@schwarz2020muller observed the same pattern with this illusion, the errors that it induced being most frequent among the fastest responses, and accounted for it in the same way as DDM-4.
+Their model, which has no drift variability either, brings the starting point closer to the response that the fins suggest, which they interpreted as a response bias.
+On our data, the direction of this shift reversed once the drift rate could vary from trial to trial, so that this interpretation depends on the model.
 In DDM-5, the starting point and the drift variability should therefore be read as a joint description of the RT distributions, and not as two separate effects of the illusion.
 The drift rate, which changed in the same direction in both models, is a safer basis for interpreting what the illusion does.
 
@@ -576,6 +579,7 @@ A participant who responds cautiously makes fewer errors on every trial, includi
 An index of sensitivity to an illusion could therefore merely restate how the participant responds in general.
 We asked whether the sensitivity estimated by the model was distinct from this response style.
 We took it as the point of subjective equality (PSE) of the drift rate: the physical difference between the two targets that an incongruent illusion of medium strength cancels.
+It is the counterpart of the contribution of the fins to the drift rate in the model of @schwarz2020muller, which is also expressed as the difference in length that offsets it.
 Unlike the raw effect of illusion strength on the drift rate, it does not depend on how fast a participant's evidence accumulates overall.
 The PSE was among the most reliably estimated participant-level effects (D-vour = .83 to .92), and closely matched the PSE computed from the participant's errors without any model (*r* = .87 to .92).
 The four parameters that describe how a participant responds whatever the stimulus (boundary separation, non-decision time, outlier proportion and drift variability) accounted together for 17% and 18% of its variance for the Müller-Lyer and Vertical-Horizontal illusions, and for 2% for the Ebbinghaus illusion.

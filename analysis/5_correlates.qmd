@@ -577,6 +577,9 @@ no one study makes them.
   the √Difference coding of Ebbinghaus, 2026-12-19; before it, Attentive
   Responding with Negative Affect under Spearman's ρ, and the Ebbinghaus
   outlier proportion with Antagonism under raw Pearson, had it).
+- **Adjusting for the sample** (below) leaves them as they are too: with a
+  random intercept per study, all 153 correlations keep their evidence, and
+  six more have it, all with Response Lapses or the outlier proportions.
 :::
 
 ### Sensitivity to the Correlation
@@ -653,6 +656,136 @@ alternative_correlations |>
   tab_source_note(paste0("*: BF10 > ", bf_threshold, "; –: BF01 > ", bf_threshold, ".")) |>
   gt_style()
 ```
+
+### Sensitivity to the Sample
+
+Do the correlations hold once the study is adjusted for in the correlation
+itself, with a **random intercept per study**? This is the multilevel
+correlation of the `correlation` package (`multilevel = TRUE`): each of the
+two variables is first adjusted by a mixed model with a random intercept per
+study, and the residuals are correlated.
+
+The variables are already centred within study, and the traits standardised
+within study, so most of the differences between studies are gone before
+this. Not all of them: the rank-normalisation comes after the centring, and
+brings some back where a variable is skewed. Centring gives the studies the
+same mean, but not the same median, and the ranks follow the latter. The
+random intercepts remove what is left.
+
+```{r}
+# A variable without the studies' random intercepts: the residuals of
+# value ~ 1 + (1 | Study). This is the step of
+# correlation::cor_test(multilevel = TRUE), done once per variable instead of
+# once per pair (checked below). lmer's message on a singular fit, i.e. no
+# difference left between the studies, is expected, and silenced.
+adjust_study <- function(value, study) {
+  suppressMessages(datawizard::adjust(data.frame(Value = value, Study = study), multilevel = TRUE)$Value)
+}
+cor_data_adjusted <- cor_data
+for (v in c(variables$order, trait_vars)) cor_data_adjusted[[v]] <- adjust_study(cor_data[[v]], cor_data$Study)
+
+# The share of each variable's variance that is between studies, before
+between_studies <- map_dbl(set_names(c(variables$order, trait_vars)),
+                           \(v) summary(lm(cor_data[[v]] ~ cor_data$Study))$r.squared)
+
+sample_correlations <- expand_grid(Variable = variables$order, Trait = trait_vars) |>
+  mutate(Test = map2(Variable, Trait, \(v, t) correlation_test(v, t, data = cor_data_adjusted))) |>
+  unnest(Test) |>
+  rename(BF = paste0("BF_", bf_prior)) |>
+  mutate(Evidence = evidence_of(BF)) |>
+  left_join(select(correlations, Variable, Trait, Kind, r_used = r, BF_used = BF, Evidence_used = Evidence),
+            by = c("Variable", "Trait"))
+
+# The package's own function gives the same correlation, on the variable with
+# the largest differences between studies
+check_var <- names(which.max(between_studies[variables$order]))
+check_package <- suppressMessages(correlation::cor_test(
+  data.frame(x = cor_data[[check_var]], y = cor_data[[trait_vars[1]]], Study = cor_data$Study),
+  "x", "y", multilevel = TRUE))
+stopifnot(isTRUE(all.equal(check_package$r, with(sample_correlations, r[Variable == check_var & Trait == trait_vars[1]]))))
+
+sample_correlations |>
+  mutate(Set = "All") |>
+  bind_rows(mutate(sample_correlations, Set = as.character(Kind))) |>
+  summarise(N = n(), Used = sum(Evidence_used == evidence_levels[1]), This = sum(Evidence == evidence_levels[1]),
+            Both = sum(Evidence == evidence_levels[1] & Evidence_used == evidence_levels[1]),
+            Only_used = Used - Both, Only_this = This - Both, Opposite = sum(opposite(Evidence, Evidence_used)),
+            Max_difference = max(abs(r - r_used)), .by = Set) |>
+  gt() |>
+  tab_header(title = "The personality correlates with a random intercept per study",
+             subtitle = "Against the correlations used: Pearson's r on the same variables, without it") |>
+  tab_spanner(paste0("BF10 > ", bf_threshold), c(Used, This, Both, Only_used, Only_this)) |>
+  cols_label(Set = "", N = "Correlations", Used = "Used", This = "Random intercept", Both = "Both",
+             Only_used = "Only the used", Only_this = "Only this one", Opposite = "Opposite evidence",
+             Max_difference = "Largest |Δr|") |>
+  fmt_number(Max_difference, decimals = 3) |>
+  tab_source_note(paste0("Opposite evidence: BF10 > ", bf_threshold, " under one and BF01 > ", bf_threshold,
+                         " under the other.")) |>
+  gt_style()
+```
+
+```{r}
+# Every correlation with evidence in one of the two only
+sample_changes <- filter(sample_correlations, xor(Evidence == evidence_levels[1], Evidence_used == evidence_levels[1]))
+if (nrow(sample_changes) == 0) {
+  message("The same correlations have BF10 > ", bf_threshold, " with and without the random intercepts.")
+} else {
+  sample_changes |>
+    arrange(Kind, match(Variable, variables$order), match(Trait, trait_vars)) |>
+    transmute(Kind = as.character(Kind), Variable, Trait = trait_labels[Trait], Between = between_studies[Variable],
+              r_used, BF_used, r, BF) |>
+    gt(groupname_col = "Kind") |>
+    tab_header(title = "Where the random intercepts change the evidence",
+               subtitle = paste0("Every correlation with BF10 > ", bf_threshold, " in one of the two only")) |>
+    tab_spanner("Used", c(r_used, BF_used)) |>
+    tab_spanner("Random intercept per study", c(r, BF)) |>
+    cols_label(Between = "Variance between studies", r_used = "r", BF_used = "BF10", BF = "BF10") |>
+    fmt_percent(Between, decimals = 1) |>
+    fmt_number(c(r_used, r), decimals = 3) |>
+    fmt(c(BF_used, BF), fns = \(x) insight::format_bf(x, name = NULL)) |>
+    data_color(c(r_used, r), fn = r_colour) |>
+    gt_style()
+}
+```
+
+Before the adjustment, the studies account for
+`r sprintf("%.0f%%", 100 * max(between_studies[variables$order]))` of the
+variance of `r sub("^[LH][0-9]+ ", "", check_var)`, and for more than 5% of
+`r sum(between_studies[variables$order] > 0.05)` of the
+`r length(variables$order)` variables (and of
+`r sum(between_studies[trait_vars] > 0.05)` of the traits).
+
+::: {.callout-note}
+**As of 2026-12-30**: the correlations do not depend on the differences
+between samples.
+
+- **With a random intercept per study**, all 153 correlations keep their
+  evidence, none has the opposite evidence, and no r moves by more than .024.
+  Six more have evidence of a correlation. All six involve Response Lapses or
+  the outlier proportions it is made from, the only variables with sizeable
+  differences between studies left (12 to 15% of their variance; 2% at most
+  for the others). Those differences were hiding part of their correlations:
+  Response Lapses with Antagonism goes from .047, inconclusive, to .071
+  (BF~10~ = 12).
+- **On variables that were not centred first** (computed once, outside this
+  script: the variables as `4_reliability.qmd` has them before its centring,
+  the traits as a share of their scale's range, all rank-normalised), the
+  random intercepts are the only adjustment. 143 of the 153 correlations keep
+  their evidence, ten become inconclusive (BF~10~ from 1.8 to 2.9), and none
+  has the opposite evidence. With no adjustment at all, only 130 do, and 34
+  of the 825 have the opposite evidence. So the study has to be adjusted for,
+  but the way of doing it changes little.
+- **A random intercept removes the differences between the studies' means
+  only.** It does not test whether the correlation itself is the same in
+  every study ("Do the Studies Agree?", above, for the dimension scores). In
+  a random-effects meta-analysis of the within-study correlations (computed
+  once, outside this script; DerSimonian-Laird, on the variables adjusted
+  above), all 153 keep their sign and 144 stay significant (*p* < .05,
+  uncorrected). The nine others are all weak (|r| from .06 to .08). They
+  include Response Lapses with Disinhibition and with Psychoticism, and
+  Illusion Sensitivity (VH) with Extraversion. With only five studies, how
+  much a correlation varies between them is poorly estimated.
+:::
 
 ## Psychoticism: The Published Studies Reconciled
 
@@ -1131,7 +1264,7 @@ paper_plot <- ggplot() +
   # paper's structure figure)
   geom_tile(data = filter(paper_rows, !is.na(Colour)), aes(0.18, y, fill = I(Colour)), width = 0.22, height = 0.72) +
   geom_text(data = paper_rows, aes(-0.05, y, label = Label,
-                                   fontface = case_match(Kind, "Higher" ~ "bold", "Index" ~ "italic", .default = "plain")),
+                                   fontface = recode_values(Kind, "Higher" ~ "bold", "Index" ~ "italic", default = "plain")),
             hjust = 1, size = 2.9) +
   # The traits, and their questionnaires above them
   geom_text(data = paper_columns, aes(x - 0.2, -0.35, label = Label), angle = 45, hjust = 0, vjust = 0, size = 2.9) +
@@ -1168,3 +1301,7 @@ correlation (BF~10~ > `r bf_threshold`, bold) and
 correlation, stretched over −1 to 1 (BayesFactor's "medium.narrow"). The largest is
 `r sub("^(-?)0", "\\1", sprintf("%.2f", paper_correlations$r[which.max(abs(paper_correlations$r))]))`.
 For the readers of *p*-values: `r fdr_check(paper_correlations)`.
+With a random intercept per study ("Sensitivity to the Sample", above),
+`r with(semi_join(sample_correlations, paper_correlations, by = c("Variable", "Trait")), sum(Evidence == evidence_levels[1] & Evidence_used == evidence_levels[1]))`
+of these `r sum(paper_correlations$Evidence == evidence_levels[1])`
+correlations keep their evidence.
