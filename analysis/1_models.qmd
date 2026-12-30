@@ -113,8 +113,9 @@ info |>
 
 ## Priors
 
-The priors as brms resolved them for each parameter. Most fits so far were made
-with cogmod 0.3.3 or older; cogmod 0.3.4 (the version every new fit uses) sets
+The priors as brms resolved them for each parameter. They are the defaults of
+cogmod 0.3.5, and `normal(0, 2)` on the coefficients that it leaves flat (LNR-6
+on Ebbinghaus is shown from an earlier fit, with cogmod 0.3.4). cogmod sets
 the smooth SD priors per smooth from its basis, so that they are `exponential(1)`
 in link units, and the slope priors of each distributional parameter in its own
 link units. Where a class has different priors on its coefficients, they are

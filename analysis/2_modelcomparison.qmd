@@ -360,6 +360,55 @@ show_convergence(preds$Ebbinghaus)
 
 :::
 
+### How the Fits Failed
+
+The eight fits that did not converge failed in two ways. The paper only names
+them; this is the detail (`server/AGENT.md` 4.10 B and C, 6.11 to 6.13).
+
+**Separate modes: LNR-6 on Müller-Lyer, RDM-5 on Müller-Lyer and
+Vertical-Horizontal, and LBA on all three.** The chains settled into distinct
+sets of parameter values, each stable over the 1,000 sampling iterations and
+none left by any chain. It concerns the three models with a free start-point
+range (`sigmabias`), and only them: LNR and RDM, the same models without it,
+converged wherever LNR-6 and RDM-5 split.
+
+- RDM-5: two of the eight chains sat about 1,650 (Müller-Lyer) and 500
+  (Vertical-Horizontal) units of log posterior density below the six others.
+  The modes differed most in the effect of the stimulus on the start-point
+  range and in its trade-off with the boundary, which varies with the same
+  predictors.
+- LBA: two or three chains sat 1,400 to 1,800 units below the rest on every
+  illusion. The modes differed in the start-point range, and also in the drift
+  rate and variability of the error accumulator.
+- LNR-6 on Müller-Lyer: the chains split four against four between two modes
+  of almost the same density, less than half a posterior SD of log density
+  apart. They differed in the start-point range and in the location and scale
+  of the correct accumulator.
+
+A free start-point range did not fail everywhere: LNR-6 converged on
+Vertical-Horizontal, and RDM-5 on Ebbinghaus. Nor was its dependence on the
+stimulus the whole problem: a variant of RDM-5 whose start-point range did not
+depend on the stimulus (`gam_rdm5r`, a population intercept and participant
+intercepts only) still split into two modes on Vertical-Horizontal.
+
+**A warmup that did not adapt: LNR and LNR-6 on Ebbinghaus.** During warmup,
+the sampler tunes the size of its steps to the posterior. For LNR, it shrank
+to between 5e-5 and 8e-4, one to two orders of magnitude below that of the
+same model on the other illusions, and the chains never reached a common
+distribution (population R-hat 4.88, one chain far from all the others). This
+happened with 1,000 and with 1,500 warmup iterations, and across three
+versions of cogmod. LNR-6 failed in the same way: step sizes between 9e-5 and
+4e-4, and a population R-hat of 6.14, again with one chain far from the
+others. That fit was sampled with stanli, but an earlier one with cmdstanr
+(1,000 warmup iterations, the previous version of cogmod) had failed alike
+(population R-hat 4.93), so the failure does not depend on the sampler.
+
+**Not fitted: the full DDM.** Estimating the variabilities of the starting
+point and of the non-decision time takes the likelihood of the DDM from its
+closed form to numerical integration, which multiplied the cost of each
+evaluation by 18 to 55 (`server/AGENT.md` 4.7.1), beyond what this amount of
+data allows.
+
 ### Participants That Do Not Mix
 
 Even in the models that converge, a few dozen participants do not mix. Their
