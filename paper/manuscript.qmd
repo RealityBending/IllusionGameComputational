@@ -68,7 +68,7 @@ editor_options:
 <!--
 SCOPE AND FRAMING (notes to keep in mind for the write-up; not rendered)
 
-What this is. A follow-up to the Illusion Game work. The data pool six earlier
+What this is. A follow-up to the Illusion Game work. The data pool earlier
 Illusion Game studies (see analysis/0_preprocessing.qmd): about 2,200
 participants and 320k trials per illusion, for three illusions (Müller-Lyer,
 Vertical-Horizontal, Ebbinghaus). The question is how best to model the
@@ -102,9 +102,8 @@ The paper has two sides, and the framing has to hold both and articulate them as
      year on a single core. Report the compute (CPU hours per model, from
      analysis/server/node_history.md) and what made it tractable (within-chain
      parallelism on a cluster, the cogmod package).
-   - To our knowledge, LNR, LNR-6, LBA, DDM-4, DDM-5 and RDM have never been
-     compared directly on the same data. (The registry also has RDM-5, and
-     DDM-7, which is only viable on a subsample.)
+   - To our knowledge, LNR, LNR-6, LBA, DDM-4, DDM-5, RDM and RDM-5 have never been
+     compared directly on the same data.
    - The analysis itself is new. Every parameter of every model gets the same
      flexible effect of difficulty x illusion strength (a GAM tensor smooth,
      t2()), instead of each manipulation being assigned to one parameter in
@@ -121,42 +120,6 @@ question. Which side leads also depends on the journal: illusions first for a
 perception or individual-differences journal, the model comparison first (with
 illusions as the test case) for a methods journal.
 
-Status (2026-11-24): Study 1 (the model comparison) is closed
-   - Decision (2026-11-24): most models are unstable across the three
-     illusions, and DDM-5 has the best characteristics (it converges on all
-     three, predicts best among the converged models on two of them, and has
-     smooth parameter curves consistent across illusions). It is retained for
-     Study 2. No further variant is fitted for Study 1 (no sigmabias ~ 1,
-     simplified LBA, LNR reparametrisation or DDM-7 subsample).
-   - Study 2: DDM-5 with linear effects, specified in
-     analysis/3_linearmodels.qmd (2026-11-24): difficulty x |strength|, with
-     a slope per direction (Effect, +-0.5, only multiplied by strength, so the
-     two directions meet at zero strength: no gap since 2026-11-25), and a
-     quadratic in ISI on every parameter, and every effect varying by
-     participant, which the cross-illusion correlations (side 1, third point)
-     need. The Study 1 models only have a participant intercept on each
-     parameter, (1 | Participant). Fitted over the linear subrange
-     (igc_linear_ranges in analysis/server/models.R), which is still to be
-     refined and for now is the whole reliable predictor space (2026-11-25: at
-     each end of each predictor, the values holding < 5% of the trials left
-     out, i.e. what only Validation showed; Muller-Lyer 0.045-0.45 x +-30, VH
-     0.03-0.30 x +-45, Ebbinghaus 0.05-0.50 x +-1.5), over which every figure
-     of both studies is drawn. Three ranges, kept apart: full (Study 1 fits),
-     reliable (figures), linear (Study 2 fits); analysis/server/AGENT.md 6.17.
-     Untransformed first, then the best transformation
-     (log(1 + d) and sqrt(|strength|) on Muller-Lyer, sqrt(difference) on VH,
-     both square roots on Ebbinghaus) and log(1 + d) as variants, and
-     sqrt(d) with |strength| as a third on Muller-Lyer and Ebbinghaus (VH's
-     best already). Retained (the user, 2026-12-19): the best ELPD of each
-     illusion, log(1 + d) with |strength| on Muller-Lyer and VH, sqrt(d) with
-     |strength| on Ebbinghaus (+243 over log(1 + d), SE 30; on Muller-Lyer
-     sqrt(d) is -53, SE 29). log(1 + d) on all three from 2026-12-16. The
-     Ebbinghaus difference is an area ratio in Pyllusion (diameters differ by
-     sqrt(1 + d)), the others length ratios. A
-     50-participant test of the Muller-Lyer model comes first.
-   - Numbers in Study 1 are from the prediction files of
-     analysis/2_modelcomparison.qmd (models/predictions/), and those of
-     Study 2 from analysis/3_linearmodels.qmd.
 -->
 
 # Introduction
@@ -168,6 +131,8 @@ General introduction TODO.
 - Mixed evidence about links with higher order traits.
 - Illusions also have great psychometric potential: they yield robust and consistent effects.
 - and yet fundamental questions remain about their underlying mechanisms, and about how and why their effects vary between individuals and between illusions.
+
+<!-- ====== START OF THE REVIEWED SECTION: DON'T EDIT DIRECTLY BELOW (BUT MAKE SUGGESTIONS IF NEED BE) ========= -->
 
 <!-- Limitations of existing approaches -->
 
@@ -182,9 +147,8 @@ Moreover, most studies make inferences based on a single illusion (or a handful,
 ## The Illusion Game
 
 The Illusion Game paradigm [@makowski2023novel] takes the opposite approach: instead of asking participants how an illusion is consciously experienced, it measures how much an illusion interferes with their performance in an objective perceptual task. 
-Critically, participants are not asked about the illusion itself: they are asked to compare two targets (e.g., which of two lines is longer), and are explicitly told not to get distracted by the rest of the stimulus.
-Gamified mechanisms (mainly, a score presented after each block that participants try to beat) are used to sustain motivation and goal compliance throughout the task.
-The Illusion Game can be seen as an indirect - but potentially less biased by layers of metacognitive processes - measure of one's involuntary and automatic susceptibility to visual illusions.
+Critically, participants are not asked about the illusion itself: they are asked to compare two targets (e.g., which of two lines is longer), and are explicitly told not to get distracted by the rest of the stimulus, while gamified mechanisms (mainly, a score presented after each block that participants try to beat) are used to sustain motivation and goal compliance throughout the task.
+The Illusion Game can thus be seen as an indirect - but potentially less biased by layers of metacognitive processes - measure of one's involuntary and automatic susceptibility to visual illusions.
 
 The paradigm relies on a parametric framework for generating illusions, implemented in the open-source software *Pyllusion* [@makowski2021parametric], which operationalises various classical illusions as *targets* whose perception is biased by contextual features. 
 In the Müller-Lyer illusion, for instance, two horizontal lines (the targets) appear longer or shorter depending on the angle of the fins at their ends (the context). 
@@ -242,48 +206,47 @@ The Illusion Game offers a prime opportunity to address these gaps, as it crosse
 
 The present work pools the data of the seven studies that used the Illusion Game (about 2,200 participants and over 300,000 trials for each of the three illusions), and models errors and RTs jointly with evidence accumulation models.
 It has two aims: to identify the components of the decision process that illusions act on, and to derive and assess individual-level indices of illusion sensitivity based on the parameters of these models.
-Study 1 addresses the first aim.
-It fits seven different evidence accumulation models to each illusion in a Bayesian multilevel framework, compares them on whether they can be estimated on these data and on how well they predict them, and examines which of their parameters task difficulty and illusion strength act on.
-Study 2 addresses the second aim.
-It simplifies the model retained in Study 1, so that the effects of task difficulty and illusion strength on each parameter become coefficients that vary between participants, and extracts individual-level indices from these random effects.
-It then asks how reliable these indices are and what they measure, i.e., whether a participant's sensitivity to an illusion is distinct from how they respond in general (e.g., how cautiously), whether it is shared across the three illusions, as Factor *i* suggests, and whether it relates to personality traits.
+Study 1 addresses the first aim by fitting seven different evidence accumulation models to each illusion in a Bayesian multilevel framework, comparing them, and examining which of their parameters task difficulty and illusion strength act on.
+Study 2 extracts individual-level indices from the random effects of the model retained in Study 1, and asks how reliable they are and what they measure, i.e., whether a participant's sensitivity to an illusion is distinct from how they respond in general (e.g., how cautiously), whether it is shared across the three illusions, as Factor *i* suggests, and whether it relates to personality traits.
 
-The data, the code and a report of every analysis, with all the technical details, are available at <https://github.com/RealityBending/IllusionGameComputational>, and are referred to below as the supplementary materials.
+The data, the code and a report of every analysis, with additional technical details, are available at <https://github.com/RealityBending/IllusionGameComputational>, and are referred to below as the Supplementary Materials.
+
+<!-- ====== END OF THE REVIEWED SECTION: BELOW CAN BE EDITED DIRECTLY ========= -->
+
 
 # Study 1: Comparing Evidence Accumulation Models
 
 Many evidence accumulation models exist, and it is not known in advance which of them describes a new task best, nor whether its parameters can be estimated reliably.
+[TODO: add a sentence about an example when parameters can't be estimated reliably to connect to the previous sentence]
 The choice of a model also matters for the interpretation of its parameters.
-Some models describe a single accumulation process between two boundaries, others a race between one accumulator per response, and both families exist in simpler and more complete versions.
+Some models describe a single accumulation process between two boundaries, others a race between one accumulator per response, and variants that estimate additional parameters are available with uncertain benefits.
 The same effect of a manipulation can therefore be attributed to different components of the decision process depending on the model, and even on the version of a model, as an additional parameter can absorb part of an effect that would otherwise appear on another.
+[TODO: revise that last sentence. Be more specific about an example, e.g., how adding a non-decision time parameter in a DDM can absorb effects that would otherwise appear on the drift rate.]
 
 Study 1 compares seven of these models on the three illusions, and asks three questions: which models can be estimated on these data, which predict them best, and which of their parameters the two manipulations (task difficulty and illusion strength) act on (and whether this is consistent across models and illusions).
-Importantly, rather than assigning each manipulation to one parameter in advance, and thus baking strong assumptions into the model structure, we let every estimated parameter of every model vary with both, so that where their effects fall is tested rather than assumed.
+Importantly, rather than assigning each manipulation to one parameter in advance, and thus baking strong assumptions into the model structure, we let every estimated parameter of every model vary with both (in a non-linear fashion), so that where their effects fall is tested rather than assumed.
 
 Comparisons of this kind have long been difficult in practice, as models of different families tended to be fitted with different software, each with its own estimation method and its own way of specifying how the parameters depend on the conditions.
 They have become easier with software that gives a common interface to a wide range of these models, such as *EMC2* [@stevenson2026bayesian] and *cogmod* [@makowski2026cogmod] in R, and *SequentialSamplingModels.jl* [@fernandez2025sequential] in Julia.
-We used *cogmod*, which adds these models to *brms* [@burkner2017brms] as response distributions of its multilevel regression models: every model is then specified and estimated in the same way, and any of its parameters can depend on continuous predictors.
+We used *cogmod*, which adds these models to *brms* [@burkner2017brms] as response distributions of its multilevel regression models: every model is then specified and estimated in the same way, any of its parameters can be expressed with a regression formula, and models can be statistically compared using Bayesian LOO cross-validation. [TODO: refine that last part of the sentence]
+<!-- The "To our knowledge" sentence below rests on a limited search (2026-12-30) and is the authors' to confirm before submission. Scale alone is not new: von Krause, Radev and Voss (2022, Nature Human Behaviour) fitted a DDM to over a million participants, but one model only. Comparisons across families exist on smaller data (Ratcliff and Smith, 2004; Donkin et al., 2011; Tillman et al., 2020; Dutilh et al., 2019, where each team chose its own model). Dao et al. (2023, arXiv 2302.10389; skimmed 2026-12-30, not read in full) does not seem to contradict it: two families only (LBA and DDM), on three existing data sets, the largest with about 1,070 participants and 120 to 150 trials each, and with regressors on selected parameters. Of these, only Tillman et al. is in bibliography.bib. -->
 To our knowledge, this many evidence accumulation models have not been systematically compared on a sample of this size before, nor with every one of their estimated parameters free to vary with two continuous manipulations.
-
-<!-- The "To our knowledge" sentence above rests on a limited search (2026-12-30) and is the authors' to confirm before submission. Scale alone is not new: von Krause, Radev and Voss (2022, Nature Human Behaviour) fitted a DDM to over a million participants, but one model only. Comparisons across families exist on smaller data (Ratcliff and Smith, 2004; Donkin et al., 2011; Tillman et al., 2020; Dutilh et al., 2019, where each team chose its own model). Dao et al. (2023, arXiv 2302.10389; skimmed 2026-12-30, not read in full) does not seem to contradict it: two families only (LBA and DDM), on three existing data sets, the largest with about 1,070 participants and 120 to 150 trials each, and with regressors on selected parameters. Of these, only Tillman et al. is in bibliography.bib. -->
 
 
 ## Methods
 
 ### Data
 
-The data come from the seven studies that used the Illusion Game with the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, with 2,220 participants in total.
-We removed trials with RTs of 0 or of 6 s and longer, and blocks in which a third or more of the congruent trials were errors (2.07% of the trials): on these trials the illusion points to the correct answer and engaged participants are near-perfect, so that many errors are the signature of guessing or of reversed responding (see the supplementary materials for the details of the exclusions).
-The final data comprised 324,580 trials from 2,217 participants for the Müller-Lyer illusion, 321,113 trials from 2,202 participants for the Vertical-Horizontal illusion, and 316,487 trials from 2,181 participants for the Ebbinghaus illusion, a median of 160 trials per participant and illusion.
-The error rates were 23.8%, 20.3% and 17.3%, and the median RTs 607, 615 and 690 ms.
+The data come from the seven open-access studies run by our lab that used the Illusion Game with the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, with about 2,200 participants, totalling nearly one million trials (about 160 trials per participant and illusion).
+We removed invalid trials (RTs > 6 s), and blocks in which a third or more of the congruent trials were errors (2.07% of the trials), indicating guessing or of reversed responding (see the supplementary materials for the details of the exclusions).
 
-<!-- TODO: table of the seven datasets (N per study: Validation 256, EEG 100, Reliability 500, International 44, Suggestibility 778, Phenomenological Control 499, Self-Association 43), with each study's procedure (blocks, trials per illusion, ranges of difficulty and strength). As a figure made in analysis/0_preprocessing.qmd, like the other tables. -->
+<!-- Consider: table of the seven datasets (N per study: Validation 256, EEG 100, Reliability 500, International 44, Suggestibility 778, Phenomenological Control 499, Self-Association 43), with each study's procedure (blocks, trials per illusion, ranges of difficulty and strength). As a figure made in analysis/0_preprocessing.qmd, like the other tables. -->
 
 ### Models
 
-All the models compared here share one idea (@fig-study1-models): after the stimulus appears, evidence accumulates over time until it reaches a boundary, at which point the response is given, so that the choice and its RT come from the same process.
-The rest of the RT, spent encoding the stimulus and executing the key press, is the non-decision time.
-The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the evidence rate, or drift rate), how much of it a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary from one trial to the next.
+All the models compared here share one core mechanism (@fig-study1-models): after stimulus onset, evidence is assumed to accumulate over time until it reaches a boundary, at which point the response is given.
+An additional portion is added to the RT, the non-decision time, is assumed to capture the time spent encoding the stimulus and executing the key press.
+The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the drift rate), how much evidence a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary between trials.
 
 ![The two families of evidence accumulation models, and the seven models compared](figures/study1_models.png){#fig-study1-models apa-twocolumn="true" apa-note="A and B: schematics of one trial. After the non-decision time, evidence accumulates until it reaches a boundary, which gives the response and the response time. The correct response is in green and the error in red: the two boundaries of the diffusion in A, and the two accumulators of the race in B. The grey lines in A are two other trials, one of them ending in an error. C: the parameters of each model. A coloured cell is a parameter that is estimated and free to vary with task difficulty and illusion strength, a cell marked as fixed one that is set to a constant, and a dash a component that the model does not have. Race models have one evidence rate per accumulator. In the LNR, the rate and its variability are the location and the scale of the lognormal finishing times, from which the boundary cannot be told apart. In the LBA, the rate variability of the correct accumulator is fixed, which sets the scale of the model. Total: the number of estimated parameters, after which DDM-4, DDM-5, LNR-6 and RDM-5 are named."}
 
