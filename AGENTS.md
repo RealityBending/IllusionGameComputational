@@ -58,7 +58,11 @@ cd analysis/server && ./hpc push && ./hpc fit <model>
   retained, and Study 2 fits it with linear effects within the linear
   subrange (see the three ranges below). Do not propose further Study 1 variants
   (`analysis/server/AGENT.md` §6.12). The write-up is in
-  `paper/manuscript.qmd`.
+  `paper/manuscript.qmd`. **One exception, the user's (2026-12-31): the two
+  DDM-6**, `gam_ddm6ndt_*` (`sigmandt` free) and `gam_ddm6bias_*` (`sigmabias`
+  free), to fit in stanli on cogmod >= 0.3.7, one chain per task
+  (`analysis/server/AGENT.md` §6.20). Both are running on Müller-Lyer since
+  2027-01-01.
 - **Not every model in the registry should be submitted.**
   `gam_ddm7_mullerlyer` is known not to be viable **at full data**
   (README → "`gam_ddm7`: do not submit it at full data",

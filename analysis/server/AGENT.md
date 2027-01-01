@@ -125,6 +125,9 @@ shared by every project on the account — and why each piece is what it is:
     the LBA2. A `driftone` posterior in its prior's lower tail is expected for
     the error accumulator (cogmod's `?cogmod_priors`), not a flag to act on.
 
+  **The two DDM-6 need 0.3.7** (2026-12-31, 6.20): their registry entries say so
+  and `fit_model.R` checks it. Every other model keeps the 0.3.5 floor.
+
   The order above applies, with one step in front: cogmod's 0.3.5 has to be
   committed and pushed to `dev` before `./hpc install cogmod` can install it.
 
@@ -728,6 +731,9 @@ predict this to clear at warmup 1000, but it is the number to check first in
 its production `REPORT`.
 
 #### `gam_ddm7` is not viable as specified
+
+> Costs of cogmod 0.3.5. 0.3.7 no longer uses Stan's quadrature, and a model
+> with one of the two ranges free fits at full data (6.20).
 
 It did not reach iteration 100 in **50 minutes at 30 participants**, where the
 other four finished all 400 in 6-11. CmdStan only refreshes every 100
@@ -4676,6 +4682,186 @@ first `.out` lines to look for: `cogmod 0.3.5 eb4c6a3...` and
   rank-normalisation (near-tied small values reorder), so its trait
   correlations moved more than the rest (e.g. with Disinhibition .074, BF₁₀
   16, newly with evidence).
+
+### 6.20 The two DDM-6, stanli 0.47.0 and cogmod 0.3.7 (2026-12-31)
+
+**The question** (the user, 2026-12-31): cogmod 0.3.7 makes the DDM's two
+remaining variabilities affordable, each on its own. Fit both DDM-6, one model
+at a time, in the newest stanli, in parallel enough to stay clear of `long`'s 8
+days. This reopens one point of Study 1 at the user's request (6.12).
+
+**The models.** `gam_ddm6ndt` frees `sigmandt` and `gam_ddm6bias` frees
+`sigmabias`, each with the same smooth and participant intercept as every
+other parameter, on top of DDM-5. cogmod has no boundary variability: the
+start point's is the other one there is. Both ask for cogmod >= 0.3.7
+(`cogmod` in the registry entry, checked by `fit_model.R`). The DDM-5's 34
+priors are identical under `eb4c6a3` (0.3.5) and 0.3.7, so the comparison with
+the retained DDM-5 is not confounded by them. Its likelihood did change in
+0.3.6, in the tails (cogmod's NEWS).
+
+**What a gradient costs at full data** (Müller-Lyer, 324,580 trials, ms,
+stanli 0.47.0). Each cell is the slower of two points: the inits, and the same
+with `sigmandt` at 0.13 s or `sigmabias` at 0.5. 64 CPUs were filled with
+chains of that size, all timing at once, so memory bandwidth is shared as in
+production. CPUs are hyperthreads, as Slurm hands them out.
+
+| | 8 x 8 threads | 4 x 16 | 2 x 32 |
+| --- | ---: | ---: | ---: |
+| `gam_ddm6ndt`, zen5 (rtx-01) | 92 | 48 | 28 |
+| `gam_ddm6ndt`, zen4 (cpu-01) | 133 | 68 | 42 |
+| `gam_ddm6ndt`, zen3 (a40-13) | 228 | 124 | 65 |
+| `gam_ddm6bias`, zen4 (cpu-01) | 388 | 185 | 92 |
+| `gam_ddm6bias`, zen3 (a40-11, a40-14; 2027-01-01) | not timed | 273 | 126 |
+
+For reference, one chain on 16 threads:
+- DDM-5: 12 ms on zen5 in 0.47.0, against 72-82 in 0.31.0.
+- `gam_ddm6ndt`: 180-205 on zen5 in 0.31.0. CmdStan: 616 on zen4.
+- `gam_ddm6bias`: 179-198 on zen5 in 0.31.0. CmdStan: 453 on zen4.
+
+So 0.47.0 is about 4 times faster than 0.31.0 on `gam_ddm6ndt`, 6 times on
+DDM-5, and about 9 times faster than CmdStan on `gam_ddm6ndt`.
+
+**The wall can be bounded before the fit.** NUTS makes at most 1,023 gradients
+an iteration at tree depth 10, so 1500 + 1000 iterations are at most 2.56 M
+gradients, and a chain ends inside 8 days whatever its geometry if a gradient
+takes under **270 ms**. DDM-5 on Müller-Lyer ran at that cap (`node_history.md`),
+so the bound is a plausible value there, and about twice the DDM-5's 511 on the
+other two illusions. Upper bounds in days per chain:
+
+| | 8 threads | 16 | 32 |
+| --- | ---: | ---: | ---: |
+| `gam_ddm6ndt`, zen5 / zen4 / zen3 | 2.7 / 3.9 / 6.7 | 1.4 / 2.0 / 3.7 | 0.8 / 1.2 / 1.9 |
+| `gam_ddm6bias`, zen4 | **11.5** | 5.5 | 2.7 |
+| `gam_ddm6bias`, zen3 | not timed | **8.1** | 3.7 |
+
+**The layout: one chain per task, 16 threads, 8 tasks.** `IGC_CHAINS=1
+--array=1-8 --cpus-per-task=16`, 128 of `long`'s 140 CPUs, still 8 chains x
+(1500 + 1000).
+- Threads scale almost linearly (1.8-2.1x from 8 to 16, 1.6-2x from 16 to 32), so
+  they shorten a chain at no cost in throughput. More chains would not: each
+  pays its own warmup (6.3).
+- One chain per task starts as soon as 16 CPUs are free anywhere, and a lost
+  task costs one chain rather than two. The risk that kept two chains per task
+  (4.5) has been gone since cogmod 0.3.3.
+- 32 threads would put only 4 chains at a time under `long`'s cap. It is the
+  fallback for `gam_ddm6bias`, with the other half on `verylong` (70 CPUs) and
+  `sussexneuro`.
+- **Nodes.** `gam_ddm6ndt` is safe on zen5, zen4 and zen3. `gam_ddm6bias`
+  on zen3 needs 32 threads: with 16, its bound is over the wall. Exclude rtx-02 (the December bus
+  errors, 6.19; its load was 176-207 for 52-100 allocated CPUs). rtx-00 was
+  drained ("Kill task failed", since 2026-12-19).
+
+**The commands, once Lustre takes files again** (`lfs df -i /mnt/lustre`).
+`gam_ddm6ndt_mullerlyer` was submitted from home instead (next paragraph).
+Nothing may be pending when cogmod is installed (2). Seven tasks fill the idle zen4 node and the eighth takes any other:
+
+```bash
+./hpc push && ./hpc install-stanli && ./hpc install cogmod
+export IGC_BACKEND=stanli IGC_CHAINS=1
+./hpc fit gam_ddm6ndt_mullerlyer --array=1-7 --cpus-per-task=16 --mem=32G --constraint=amd_zen4
+./hpc fit gam_ddm6ndt_mullerlyer --array=8 --cpus-per-task=16 --mem=32G \
+  --exclude=artemis-rtx-02,artemis-general-01,artemis-general-02
+```
+
+Look at `sinfo` first: on 2027-01-01 cpu-01 had 120 CPUs free and rtx-01 none.
+Left alone, Slurm puts the tasks on zen3. `sbatch --test-only` said 22 January
+for any request on `long`, while a real probe of this shape (8 tasks x 16 CPUs,
+8 days) started in 20 s: do not plan on its estimate.
+
+**`gam_ddm6ndt_mullerlyer` submitted on 2027-01-01 at ~09:35 UTC** (the user's
+go-ahead), stanli 0.47.0, cogmod 0.3.7 (`227c562`), 1500 + 1000, one chain of 16
+threads per task, `long`, 8 days, 32G, **from home, not Lustre** (the exports at
+the end of this section): **12664595** (shards 1-7, cpu-01, zen4) and
+**12664596** (shard 8, rtx-01, zen5). All eight started at once. At most ~2
+days a chain by the bounds above. Shards go to
+`~/igc_ddm6_20261231/run/models_stanli/`, logs to `run/log/`. **Delete nothing in
+that folder until they are done and moved.** When done: check the 8 `lp__` levels,
+combine (`general`, 320G), predict, pull, all with the same exports.
+
+The bounds hold: at 4 h 30 min its chains were at ~72 s an iteration on zen4 and
+~40 s on zen5, i.e. at the tree depth cap during warmup, at the gradient times
+of the table.
+
+**`gam_ddm6bias_mullerlyer` submitted on 2027-01-01 at ~14:18 UTC**, beside it,
+at the user's request ("if we have capacity"), same software, run length and
+home folder. zen4 and zen5 were full and ~770 CPUs of zen3 were free, hence 32
+threads a chain: at most 3.7 days on zen3, 2.7 on zen4. 32G, 8 days, one chain
+per task, excluding rtx-02, general-01 and general-02:
+- **12665553**, shards 1-2, `verylong` (64 of its 70 CPUs), a40-15.
+- **12665554**, shards 3-4, `sussexneuro` (64 CPUs; 82 of the group's 256 were in
+  use, so 110 are left to the others), a40-00 and a40-11.
+- **12665556**, shards 5-8, `long`, **pending** (`QOSMaxCpuPerUserLimit`) until
+  `gam_ddm6ndt` chains end, one for every two of those that finish. They are also the chains to cancel if 1-4 show that the
+  model does not sample.
+
+`./hpc push` with the home exports would change the scripts under the pending
+shards: not before they have started.
+
+**30 participants, seed 2026** (4,415 trials, 2 chains x (300 + 200)):
+
+| | step size | tree depth | divergent | max Rhat | elpd_loo against DDM-5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `gam_ddm6ndt` | 0.035 | 7.0 | 0 | 1.08 | **+162.8** (SE 19.6) |
+| `gam_ddm6bias` | 0.004 | 10.0 | 1% | 1.22 | +17.5 (SE not computed) |
+
+- **`sigmandt` first.** It samples like the DDM-5 and is informed:
+  0.114 s [0.082, 0.151], against a prior median of 0.05 s. That agrees with
+  cogmod's own comparison on real data (`benchmarks/ddm7/README.md`).
+- **`sigmabias` is the doubtful one.** Every draw is at the tree depth cap, the
+  acceptance is 0.64, and its intercept [-4.5, -1.0] on the logit and smooth
+  SDs (medians 4 to 8) are wide. 300 warmup iterations are few, so this is not
+  a verdict, but every race model that freed its start-point range split into
+  modes here (4.10 B). If it does the same at full data, `sigmabias ~ 1 + (1 |
+  Participant)` is the variant to try, as for `gam_rdm5r`.
+- cogmod's masking result applies: when both ranges are real, `sigmabias` alone
+  looks useless. So a `gam_ddm6bias` that gains nothing does not show that the
+  start point does not vary.
+
+**stanli 0.47.0, and what its install needs.** Checked against CmdStan at 20
+points per model (386 parameters): the log densities agree to 3e-15 and the
+gradients to 4e-12 (`sigmandt`) and 5e-10 (`sigmabias`), relative.
+- **No runtime to download.** From 0.45.0 the runtime is compiled into the
+  package, `stanli_install()` is gone, and GitHub's `stanli_<v>.tar.gz` is only
+  the bridge. The full source is on r-universe, which serves the current
+  release only: `src_0.47.0/` keeps it.
+- **The JIT can be off without an error.** `configure` turns it off unless a
+  test compile shows that a * b + c is not fused. That test asks R for
+  `CXX20PICFLAGS`, which R 4.3.2's `R CMD config` does not know, so it fails and
+  the build is the interpreter alone. `install_stanli.slurm` gives it the flag
+  and stops if the JIT is still off. The line to look for is `stanli: compiling
+  C++ with -ffp-contract=off`.
+- **stanli must load before brms.** It needs RcppParallel >= 6.2 and QuickJSR
+  >= 1.8.1, and brms's namespace loads the shared library's 5.1.7 and 1.1.3.
+  The newer ones are in stanli's own library, and `fit_model.R` now loads
+  stanli first.
+- `stanli_thread_safe()` and `get_elapsed_time()` are no longer exported:
+  `fit_model.R` uses `:::`.
+
+**Lustre was out of inodes on 2026-12-31, and still at 09:00 on 2027-01-01** (hub `troubleshooting.md`, "No space
+left, with space free"), so all of this ran from `~/igc_ddm6_20261231` (NFS):
+the test builds of stanli 0.47.0 and cogmod 0.3.7 (`227c562`), the scripts, the
+Stan data of the three models and the logs. The Lustre library still has cogmod
+0.3.5 (`eb4c6a3`) and no stanli 0.47.0. **Lustre had 6.5 M free inodes again at
+14:14 UTC on 2027-01-01** (of 322 M), but both models stay in the home folder
+until they are done.
+- **The project runs without Lustre** (tested 2027-01-01: push, fit, combine and
+  predict on 30 participants, no Lustre file open or mapped by the fit). Every
+  path is a variable, and `lib_other` is a copy of the project R library
+  without its cogmod. Put these in front of any `./hpc` command:
+
+  ```bash
+  H=/its/home/dmm56/igc_ddm6_20261231
+  export IGC_USERS_DIR=$H/run IGC_SCRATCH_DIR=$H/run/log IGC_BACKEND=stanli
+  export IGC_STANLI_LIB=$H/lib_stanli IGC_R_LIBS=$H/lib_cogmod:$H/lib_other
+  ```
+
+  Fits then go to `$H/run/models_stanli/`. Home is NFS, backed up nightly and
+  meant for small files: move the fits to Lustre and delete the folder once it
+  takes files again. stanli writes no CSVs, so a fit is light on it.
+- `./hpc push` hit it first. `tar` deletes a file before it writes the new one,
+  so unpacking over the scripts removed all 16 from the cluster. They were
+  pushed again and checked by md5. `push` now unpacks into a staging directory
+  and renames, so a full disk leaves the scripts as they were.
 
 ---
 

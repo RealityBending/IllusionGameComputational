@@ -61,9 +61,11 @@ cd analysis/server
 
 **Fitting in stanli** (since 2026-10-31, AGENT.md 6.9-6.10): put
 `IGC_BACKEND=stanli` in front of every command for that model. The fit then
-uses stanli 0.25.0 instead of cmdstanr, its shards, combined fit and
-predictions go to `models_stanli/`, and its jobs are named
-`igc_<step>_<model>_stanli`:
+uses stanli 0.47.0 instead of cmdstanr (since 2026-12-31, `AGENT.md` §6.20),
+its shards, combined fit and predictions go to `models_stanli/`, and its jobs
+are named `igc_<step>_<model>_stanli`. `./hpc install-stanli` builds that
+version, once per account. To add a shard to a fit made with 0.25.0 or 0.31.0,
+set `IGC_STANLI_LIB` and `IGC_STANLI_RUNTIME` to that version's:
 
 ```bash
 IGC_BACKEND=stanli ./hpc fit gam_rdm_ebbinghaus --partition=long \
@@ -405,7 +407,9 @@ the new `gam_lnr_mullerlyer_MullerLyer.rds`. The formulas did not change
 | `gam_lnr6` | `cogmod_lnr()` | as LNR plus `sigmabias` | — | VerticalHorizontal **converged on the 2026-10-13 refit** (8 chains in one mode), after the pre-refit fit split. ⚠ MullerLyer split before the refit, and its refit has 3 of 4 shards. Ebbinghaus fails to adapt (§4.10 C) (`AGENT.md` §4.10, §6.5) |
 | `gam_ddm4` | `cogmod_ddm()` | drift, `boundary`, `bias`, `ndt` | `sigmadrift`/`sigmabias`/`sigmandt` = 0 |
 | `gam_ddm5` | `cogmod_ddm()` | as DDM-4 plus `sigmadrift` | `sigmabias`/`sigmandt` = 0 |
-| `gam_ddm7` | `cogmod_ddm()` | all seven: as DDM-5 plus `sigmabias`, `sigmandt` | — | ⚠ **not viable at full data — subsample only** |
+| `gam_ddm6ndt` | `cogmod_ddm()` | as DDM-5 plus `sigmandt` | `sigmabias` = 0 | added 2026-12-31, cogmod >= 0.3.7; `ndt` is then the **lower bound** of the non-decision time (`AGENT.md` §6.20) |
+| `gam_ddm6bias` | `cogmod_ddm()` | as DDM-5 plus `sigmabias` | `sigmandt` = 0 | added 2026-12-31, cogmod >= 0.3.7 (`AGENT.md` §6.20) |
+| `gam_ddm7` | `cogmod_ddm()` | all seven: as DDM-5 plus `sigmabias`, `sigmandt` | — | ⚠ **not viable at full data — subsample only** (costs measured before cogmod 0.3.7) |
 | `gam_rdm` | `cogmod_rdm()` | drift, `driftone`, `boundary`, `ndt` | `sigmabias = 0` |
 | `gam_rdm5` | `cogmod_rdm()` | all five: as RDM plus `sigmabias` | — | ⚠ **MullerLyer and VerticalHorizontal not converged, on the 2026-10-13 refit too: each has 2 of 8 chains in a separate `sigmabias` mode** (`AGENT.md` §4.10, §6.5) |
 | `gam_rdm5r` | `cogmod_rdm()` | as RDM; `sigmabias` free but `1 + (1 \| Participant)`, no smooth | — | the `gam_rdm5` fix of `AGENT.md` §4.10 B (option 1), first fitted 2026-11-15 (§6.11) |
@@ -453,6 +457,12 @@ scaling constraint — its diffusion coefficient is fixed internally — so free
 `gam_lba`.
 
 ### `gam_ddm7`: do not submit it at full data
+
+> Measured on cogmod 0.3.5. Since 0.3.7 the two extra parameters no longer go
+> through Stan's quadrature: one of them costs a few times a DDM-5 gradient, and
+> both 15 to 25 times (it was 250). That is what makes `gam_ddm6ndt` and
+> `gam_ddm6bias` possible at full data (`AGENT.md` §6.20). Fit those first: this
+> model is only worth its cost if one of them beats the DDM-5.
 
 Smoke-tested on 2026-09-18 and **not viable at full data**. At 30 participants
 it did not reach iteration 100 in 50 minutes, where every other model in the

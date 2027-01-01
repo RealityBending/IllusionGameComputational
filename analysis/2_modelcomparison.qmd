@@ -1952,8 +1952,7 @@ model_table <- function(preds) {
     components |>
       mutate(Model = model, Family = p$meta$family,
              N_family = vapply(Component, \(k) sum(map == k), numeric(1)),
-             N_free = vapply(Component, \(k) sum(map[free] == k), numeric(1)),
-             N_total = length(free))
+             N_free = vapply(Component, \(k) sum(map[free] == k), numeric(1)))
   }) |>
     mutate(State = case_when(N_free > 0 ~ "free", N_family > 0 ~ "fixed", .default = "absent"),
            Text = case_when(State == "free" & N_family > 1 & N_free == N_family ~ "one per\naccumulator",
@@ -1998,6 +1997,20 @@ response_colours <- c(correct = "#43A047", error = "#E53935")
 response_ink <- c(correct = "#2E7D32", error = "#C62828")
 arrow_small <- grid::arrow(length = grid::unit(3.5, "pt"), type = "closed")
 arrow_both <- grid::arrow(length = grid::unit(3.5, "pt"), type = "closed", ends = "both")
+# The variability of a rate between trials, as the distribution the rate of each
+# trial is drawn from, on its side at the tip of the rate's arrow. After `run`
+# seconds the evidence is the start plus the rate times `run`, so this slice at
+# one instant is the distribution of the rate itself (as in the widget of
+# cogmod's vignettes). Small, pale and behind the paths, as it is a detail of
+# the arrow; `sd` is in units of evidence, for curves of one size in both panels.
+rate_curve <- function(t0, start, rate, run, sd = 0.05, width = 0.09) {
+  z <- seq(-2.7, 2.7, length.out = 101)
+  d <- data.frame(Time = t0 + run + width * exp(-z^2 / 2), Evidence = start + rate * run + z * sd)
+  list(
+    geom_polygon(data = d, fill = component_colours[["ratevar"]], alpha = 0.25),
+    geom_path(data = d, colour = component_colours[["ratevar"]], linewidth = 0.35)
+  )
+}
 # What the two schematics share: the time axis and the boundary's height
 schematic_frame <- function(t0, top) {
   list(
@@ -2029,18 +2042,17 @@ plot_schematic_diffusion <- function() {
              colour = response_ink[["correct"]], fontface = "bold") +
     annotate("text", x = 1.55, y = -0.07, label = "Error", hjust = 1, size = 2.6,
              colour = response_ink[["error"]], fontface = "bold") +
+    rate_curve(t0, z, rate, run = 0.42) +
     geom_line(data = other, aes(group = Path), colour = "grey70", linewidth = 0.3) +
     annotate("segment", x = 0, xend = t0, y = z, yend = z, linewidth = 0.7, colour = component_colours[["ndt"]]) +
-    # The rate is the average slope, and its variability a fan of slopes
-    annotate("segment", x = t0, xend = t0 + 0.42, y = z, yend = z + 0.42 * c(0.15, 1.05), linewidth = 0.35,
-             colour = component_colours[["ratevar"]], linetype = "22") +
     geom_line(linewidth = 0.45, colour = "grey15") +
+    # The rate is the average slope
     annotate("segment", x = t0, xend = t0 + 0.42, y = z, yend = z + 0.42 * rate, linewidth = 0.8,
              colour = component_colours[["rate"]], arrow = arrow_small) +
     note(t0 + 0.2, z + 0.37, "Evidence rate", "rate", hjust = 1) +
     annotate("segment", x = t0 + 0.2, xend = t0 + 0.3, y = z + 0.31, yend = z + 0.21, linewidth = 0.25,
              colour = component_colours[["rate"]]) +
-    note(t0 + 0.46, z + 0.07, "Rate variability", "ratevar", hjust = 0) +
+    note(t0 + 0.47, z - 0.01, "Rate variability", "ratevar", hjust = 0) +
     # Starting point and its range
     annotate("segment", x = t0, xend = t0, y = z - 0.13, yend = z + 0.13, linewidth = 1.8,
              colour = component_colours[["startrange"]], alpha = 0.5) +
@@ -2064,6 +2076,8 @@ plot_schematic_race <- function() {
     annotate("text", x = 1.55, y = b + 0.06, label = "Response", hjust = 1, size = 2.6) +
     annotate("segment", x = 0, xend = t0, y = 0.125, yend = 0.125, linewidth = 0.7,
              colour = component_colours[["ndt"]]) +
+    rate_curve(t0, 0.18, 0.95, run = 0.3) +
+    rate_curve(t0, 0.07, 0.45, run = 0.3) +
     geom_line(data = error, linewidth = 0.45, colour = response_colours[["error"]]) +
     geom_line(linewidth = 0.45, colour = response_colours[["correct"]]) +
     annotate("segment", x = t0, xend = t0 + 0.3, y = 0.18, yend = 0.18 + 0.3 * 0.95, linewidth = 0.8,
@@ -2073,6 +2087,7 @@ plot_schematic_race <- function() {
     note(t0 + 0.06, 0.62, "Evidence rates", "rate", hjust = 1) +
     annotate("segment", x = t0 + 0.06, xend = t0 + 0.16, y = 0.56, yend = 0.4, linewidth = 0.25,
              colour = component_colours[["rate"]]) +
+    note(t0 + 0.42, 0.13, "Rate variability", "ratevar", hjust = 0) +
     annotate("text", x = max(correct$Time) - 0.3, y = 0.9, label = "Correct accumulator", hjust = 1,
              size = 2.5, colour = response_ink[["correct"]], fontface = "bold") +
     annotate("text", x = 1.57, y = error$Evidence[nrow(error)] - 0.17, label = "Error accumulator",
@@ -2095,36 +2110,33 @@ plot_model_table <- function(tab) {
            Fill = case_when(State == "free" ~ scales::alpha(Colour, 0.85),
                             State == "fixed" ~ "#ECECEC", .default = "#FFFFFF"),
            Ink = case_when(State == "free" ~ "white", State == "fixed" ~ "grey35", .default = "grey60"))
-  per_model <- distinct(tab, Model, Group, Family, N_total)
+  per_model <- distinct(tab, Model, Group, Family)
 
   ggplot(tab, aes(y = Model)) +
     geom_tile(aes(x = as.numeric(Component) + 2.6, fill = Fill), colour = "white", linewidth = 1.2) +
     geom_text(aes(x = as.numeric(Component) + 2.6, label = Text, colour = Ink,
                   size = ifelse(Text %in% c("✓", "–"), 3.6, 2.35)),
               lineheight = 0.8, fontface = "bold") +
-    # Model names on their colour, how each accumulates, and how many of its
-    # parameters are free
+    # Model names on their colour, and how each accumulates
     geom_tile(data = per_model, aes(x = 0.5, fill = model_colors[as.character(Model)]),
               width = 1, colour = "white", linewidth = 1.2) +
     geom_text(data = per_model, aes(x = 0.5, label = Model), colour = "white", fontface = "bold", size = 3) +
     geom_text(data = per_model, aes(x = 1.12, label = accumulation[Family]), hjust = 0, size = 2.6,
               colour = "grey20") +
-    geom_text(data = per_model, aes(x = 9.5, label = N_total), fontface = "bold", size = 3.2) +
     scale_fill_identity() +
     scale_colour_identity() +
     scale_size_identity() +
-    scale_x_continuous(position = "top", expand = c(0, 0), limits = c(0, 10),
-                       breaks = c(0.5, 2.05, 3.6:8.6, 9.5),
+    scale_x_continuous(position = "top", expand = c(0, 0), limits = c(0, 9.1),
+                       breaks = c(0.5, 2.05, 3.6:8.6),
                        labels = c("**Model**", "**Accumulation**",
                                   paste0("**", components$Header, "**<br><span style='font-size:5.5pt'>",
-                                         components$Gloss, "</span>"),
-                                  "**Total**")) +
+                                         components$Gloss, "</span>"))) +
     facet_grid(Group ~ ., scales = "free_y", space = "free_y") +
     theme_table() +
     theme(axis.text.y = element_blank(),
           axis.text.x.top = ggtext::element_markdown(
             size = 7.5, lineheight = 1.05, vjust = 0,
-            colour = c("black", "black", components$Colour, "black")))
+            colour = c("black", "black", components$Colour)))
 }
 
 plot_models <- function(preds) {

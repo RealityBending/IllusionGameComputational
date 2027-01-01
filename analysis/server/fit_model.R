@@ -10,6 +10,13 @@
 # from a pilot fit) was removed on 2026-09-18 -- the decision is to run cold,
 # and cogmod 0.3.3 fixed the two things that made cold starts expensive.
 
+# stanli goes first, before brms: from 0.45.0 it needs a newer RcppParallel
+# and QuickJSR than the shared library's, which brms's namespace loads (through
+# rstan), and a session holds one version of each (AGENT.md 6.20). They are in
+# stanli's own library, next to it. What the backend is for is under "Backend".
+if (Sys.getenv("IGC_BACKEND") == "stanli") {
+  invisible(loadNamespace("stanli", lib.loc = Sys.getenv("IGC_STANLI_LIB")))
+}
 library(brms)
 library(cogmod) # remotes::install_github("DominiqueMakowski/cogmod@dev")
 library(dplyr)
@@ -41,12 +48,12 @@ if (!backend %in% c("cmdstanr", "stanli")) {
   stop("IGC_BACKEND must be 'cmdstanr' or 'stanli', not '", backend, "'", call. = FALSE)
 }
 if (backend == "stanli") {
-  # stanli alone from its own library (cogmod_stanli/R_libs_<version>), so
-  # that nothing installed there can shadow the production brms 2.21.0: both
-  # arms have to sample the program the same brms writes. The first one,
-  # 0.21.0's, also held brms 2.23.1.
-  loadNamespace("stanli", lib.loc = Sys.getenv("IGC_STANLI_LIB"))
-  if (!stanli::stanli_thread_safe()) {
+  # stanli was loaded at the top, alone from its own library
+  # (cogmod_stanli/R_libs_<version>), so that nothing installed there can
+  # shadow the production brms 2.21.0: both arms have to sample the program the
+  # same brms writes. The first one, 0.21.0's, also held brms 2.23.1.
+  # `:::` because 0.45.0 stopped exporting this one and get_elapsed_time().
+  if (!stanli:::stanli_thread_safe()) {
     stop("this stanli runtime has no thread support", call. = FALSE)
   }
 }
@@ -74,6 +81,12 @@ if (sampler == "nutpie") {
 source("models.R")
 
 spec <- igc_model(Sys.getenv("IGC_MODEL", unset = ""))
+
+# A model may need a newer cogmod than the floor above (models.R, `cogmod`)
+if (!is.null(spec$cogmod) && utils::packageVersion("cogmod") < spec$cogmod) {
+  stop(spec$name, " needs cogmod >= ", spec$cogmod, ", not ",
+       utils::packageVersion("cogmod"), ". Run  ./hpc install cogmod", call. = FALSE)
+}
 
 task_id <- as.integer(Sys.getenv("SLURM_ARRAY_TASK_ID", unset = "1"))
 total_cores <- as.numeric(Sys.getenv("SLURM_CPUS_PER_TASK", unset = "2"))
@@ -553,7 +566,7 @@ if (is.null(m) && backend == "stanli") {
   m$stanli <- list(version = format(utils::packageVersion("stanli")), seed = seed,
                    sampler = if (sampler == "nutpie") paste0("nutpie-", nutpie_adaptation) else "nuts",
                    nutpieR = if (sampler == "nutpie") format(utils::packageVersion("nutpieR")) else NULL,
-                   elapsed = tryCatch(stanli::get_elapsed_time(sfit), error = function(e) NULL))
+                   elapsed = tryCatch(stanli:::get_elapsed_time(sfit), error = function(e) NULL))
   rm(sfit, sf)
 
   sha <- utils::packageDescription("cogmod")$RemoteSha

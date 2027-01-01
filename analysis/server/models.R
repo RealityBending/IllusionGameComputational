@@ -19,6 +19,8 @@
 #                 Each entry is
 #                   illusion  the Illusion_Type the model is fitted to
 #                   formula   the family's function from igc_formulas
+#                   cogmod    (optional) the oldest cogmod that may fit it,
+#                             where that is above fit_model.R's own floor
 #                   linear    (Study 2's linear models only) the range of
 #                             stimuli fitted (its illusion's linear subrange,
 #                             igc_linear_ranges below) and the
@@ -146,9 +148,57 @@ igc_formulas <- list(
     )
   },
 
+  # DDM-6 -------------------------------------------------------------------
+  # DDM-5 plus ONE of the two remaining between-trial variabilities, smoothed
+  # like every other parameter (2026-12-31, AGENT.md 6.20). There are two:
+  #   gam_ddm6ndt   sigmandt, the range of the non-decision time
+  #   gam_ddm6bias  sigmabias, the range of the start point
+  # Within reach since cogmod 0.3.7, which averages its own density over
+  # quadrature nodes instead of calling wiener_lpdf() (see gam_ddm7 below).
+  # The registry entries ask for that version: under an older one these fit
+  # another prior on sigmabias, 10 to 17 times slower.
+  #
+  # Freeing sigmandt makes `ndt` the LOWER BOUND of the non-decision time, not
+  # its value: compare ndt + sigmandt / 2 with the ndt of the other models.
+  gam_ddm6ndt = function() {
+    brms::bf(
+      igc_rt(),
+      igc_t2("boundary"),
+      igc_t2("bias"),
+      igc_t2("ndt"),
+      igc_t2("sigmadrift"),
+      igc_t2("sigmandt"),
+      sigmabias = 0,
+      poutlier ~ 1 + (1 | Participant),
+      family = cogmod::cogmod_ddm()
+    )
+  },
+
+  # sigmabias is a fraction, in [0, 1), of the widest range that keeps the
+  # start point between the boundaries. Every race model that freed its own
+  # start-point range split into modes here (AGENT.md 4.10 B): check the lp__
+  # levels of the chains before anything else.
+  gam_ddm6bias = function() {
+    brms::bf(
+      igc_rt(),
+      igc_t2("boundary"),
+      igc_t2("bias"),
+      igc_t2("ndt"),
+      igc_t2("sigmadrift"),
+      igc_t2("sigmabias"),
+      sigmandt = 0,
+      poutlier ~ 1 + (1 | Participant),
+      family = cogmod::cogmod_ddm()
+    )
+  },
+
   # DDM-7 -------------------------------------------------------------------
   # The full DDM: nothing fixed. Every one of cogmod_ddm()'s seven parameters
   # gets its own 2-D smooth, including all three between-trial variabilities.
+  #
+  # The costs below are cogmod 0.3.5's. 0.3.7 brings this model from 250 to
+  # 15-25 times the DDM-5 per gradient (AGENT.md 6.20), still 3-5 times a
+  # DDM-6. Fit the two DDM-6 first.
   #
   # DO NOT SUBMIT THIS AT FULL DATA (measured 2026-09-18, AGENT.md 4.7/4.7.1).
   # At 30 participants it did not reach iteration 100 in 50 minutes, where
@@ -375,6 +425,18 @@ igc_models <- list(
     formula = igc_formulas$gam_ddm5
   ),
 
+  gam_ddm6ndt_mullerlyer = list(
+    illusion = "MullerLyer",
+    formula = igc_formulas$gam_ddm6ndt,
+    cogmod = "0.3.7"
+  ),
+
+  gam_ddm6bias_mullerlyer = list(
+    illusion = "MullerLyer",
+    formula = igc_formulas$gam_ddm6bias,
+    cogmod = "0.3.7"
+  ),
+
   # Not at full data: see igc_formulas$gam_ddm7.
   gam_ddm7_mullerlyer = list(
     illusion = "MullerLyer",
@@ -423,6 +485,18 @@ igc_models <- list(
     formula = igc_formulas$gam_ddm5
   ),
 
+  gam_ddm6ndt_verticalhorizontal = list(
+    illusion = "VerticalHorizontal",
+    formula = igc_formulas$gam_ddm6ndt,
+    cogmod = "0.3.7"
+  ),
+
+  gam_ddm6bias_verticalhorizontal = list(
+    illusion = "VerticalHorizontal",
+    formula = igc_formulas$gam_ddm6bias,
+    cogmod = "0.3.7"
+  ),
+
   gam_rdm_verticalhorizontal = list(
     illusion = "VerticalHorizontal",
     formula = igc_formulas$gam_rdm
@@ -463,6 +537,18 @@ igc_models <- list(
   gam_ddm5_ebbinghaus = list(
     illusion = "Ebbinghaus",
     formula = igc_formulas$gam_ddm5
+  ),
+
+  gam_ddm6ndt_ebbinghaus = list(
+    illusion = "Ebbinghaus",
+    formula = igc_formulas$gam_ddm6ndt,
+    cogmod = "0.3.7"
+  ),
+
+  gam_ddm6bias_ebbinghaus = list(
+    illusion = "Ebbinghaus",
+    formula = igc_formulas$gam_ddm6bias,
+    cogmod = "0.3.7"
   ),
 
   gam_rdm_ebbinghaus = list(

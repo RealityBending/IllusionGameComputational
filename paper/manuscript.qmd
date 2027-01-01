@@ -1,5 +1,5 @@
 ---
-title: "TODO"
+title: "Computational Modeling of Illusion Sensitivity"
 shorttitle: "TODO"
 author:
   - name: Dominique Makowski
@@ -248,7 +248,22 @@ All the models compared here share one core mechanism (@fig-study1-models): afte
 An additional portion is added to the RT, the non-decision time, is assumed to capture the time spent encoding the stimulus and executing the key press.
 The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the drift rate), how much evidence a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary between trials.
 
-![The two families of evidence accumulation models, and the seven models compared](figures/study1_models.png){#fig-study1-models apa-twocolumn="true" apa-note="A and B: schematics of one trial. After the non-decision time, evidence accumulates until it reaches a boundary, which gives the response and the response time. The correct response is in green and the error in red: the two boundaries of the diffusion in A, and the two accumulators of the race in B. The grey lines in A are two other trials, one of them ending in an error. C: the parameters of each model. A coloured cell is a parameter that is estimated and free to vary with task difficulty and illusion strength, a cell marked as fixed one that is set to a constant, and a dash a component that the model does not have. Race models have one evidence rate per accumulator. In the LNR, the rate and its variability are the location and the scale of the lognormal finishing times, from which the boundary cannot be told apart. In the LBA, the rate variability of the correct accumulator is fixed, which sets the scale of the model. Total: the number of estimated parameters, after which DDM-4, DDM-5, LNR-6 and RDM-5 are named."}
+```{r}
+#| label: fig-study1-models
+#| out-width: 100%
+#| apa-twocolumn: true
+#| fig-cap: >-
+#|   Seven evidence accumulation models (EAMs) compared.
+#|   A and B represent how a single trial unfolds in the two main families of EAMs.
+#|   After the non-decision time, evidence accumulates (noisily in diffusion models, linearly in ballistic models) until it reaches a boundary, which gives the response and the response time.
+#|   The correct response is in green and the error in red, and they correspond to two boundaries in diffusion models (A), and two accumulators in race models (B).
+#|   C: the parameters of each model.
+#|   A coloured cell is a parameter that is estimated and free to vary with task difficulty and illusion strength, a cell marked as fixed one that is set to a constant, and a dash a component that the model does not have.
+#|   Race models have one evidence rate per accumulator.
+#|   In the LNR, the rate and its variability are the location and the scale of the lognormal finishing times, from which the boundary cannot be told apart.
+#|   In the LBA, the rate variability of the correct accumulator is fixed, which sets the scale of the model.
+knitr::include_graphics("figures/study1_models.png")
+```
 
 Two of the models were drift diffusion models [DDM, @ratcliff1978theory], in which a single accumulator drifts between two boundaries, one for the correct response and one for the error.
 DDM-4 has four parameters (the drift rate, the boundary separation, the starting point and the non-decision time), to which DDM-5 adds the variability of the drift rate from trial to trial [@ratcliff2002estimating].
@@ -287,7 +302,29 @@ It measures how well a model predicts trials that it was not fitted to (higher i
 
 @fig-study1-comparison gives the convergence, the predictive performance and the computational cost of the 21 fits (panel A), and what the models predict for the distributions of RTs (panel B).
 
-![Comparison of the seven models on the three illusions: convergence, predictive performance and computational cost (A), and observed and predicted distributions of response times (B)](figures/study1_comparison.png){#fig-study1-comparison apa-twocolumn="true" apa-note="A: the 21 fits. Convergence: the largest rank-normalised split $\hat{R}$ over the population-level parameters, on green if the fit converged and on red if it did not. Under it, the smallest bulk effective sample size (ESS) of these parameters or, for a fit that did not converge, how it failed: the number of separate modes its chains settled in, with how the eight chains divided between them, or a warmup that did not adapt. Predictive performance: the difference in expected log predictive density ($\Delta$ELPD) from DDM-5 on the same illusion, ± its standard error, on blue where the model predicts better than DDM-5 and on brown where it predicts worse. The ELPD of DDM-5 is given in its own cells (SE = 838, 795 and 784). †: the fit did not converge, and its ELPD mixes separate posterior modes. Computational cost: the mean duration of a chain, in days, on eight threads, and under it the total computation in months, that is, the time that a single core would have taken for the eight chains. The cost of LNR-6 on the Ebbinghaus illusion is that of *stanli*, faster than *cmdstanr* (see Estimation). Black outline: the model retained for Study 2. B: the observed and predicted distributions of response times. Histograms: the observed response times of all trials, with correct responses upwards and errors downwards. Lines: the posterior predictive distribution of each model. The two insets enlarge the peak of the correct responses (above) and that of the errors (below), each framed in the panel. The distributions of correct responses and of errors are each scaled by their share of the trials, so that the two areas sum to 1. The fits that did not converge are included."}
+```{r}
+#| label: fig-study1-comparison
+#| out-width: 100%
+#| apa-twocolumn: true
+#| fig-cap: >-
+#|   Comparison of the seven models on the three illusions: convergence, predictive performance and computational cost (A), and observed and predicted distributions of response times (B).
+#|   A: the 21 fits.
+#|   Convergence: the largest rank-normalised split $\hat{R}$ over the population-level parameters, on green if the fit converged and on red if it did not.
+#|   Under it, the smallest bulk effective sample size (ESS) of these parameters or, for a fit that did not converge, how it failed: the number of separate modes its chains settled in, with how the eight chains divided between them, or a warmup that did not adapt.
+#|   Predictive performance: the difference in expected log predictive density ($\Delta$ELPD) from DDM-5 on the same illusion, ± its standard error, on blue where the model predicts better than DDM-5 and on brown where it predicts worse.
+#|   The ELPD of DDM-5 is given in its own cells (SE = 838, 795 and 784).
+#|   †: the fit did not converge, and its ELPD mixes separate posterior modes.
+#|   Computational cost: the mean duration of a chain, in days, on eight threads, and under it the total computation in months, that is, the time that a single core would have taken for the eight chains.
+#|   The cost of LNR-6 on the Ebbinghaus illusion is that of *stanli*, faster than *cmdstanr* (see Estimation).
+#|   Black outline: the model retained for Study 2.
+#|   B: the observed and predicted distributions of response times.
+#|   Histograms: the observed response times of all trials, with correct responses upwards and errors downwards.
+#|   Lines: the posterior predictive distribution of each model.
+#|   The two insets enlarge the peak of the correct responses (above) and that of the errors (below), each framed in the panel.
+#|   The distributions of correct responses and of errors are each scaled by their share of the trials, so that the two areas sum to 1.
+#|   The fits that did not converge are included.
+knitr::include_graphics("figures/study1_comparison.png")
+```
 
 ### Convergence
 
@@ -325,9 +362,23 @@ This difference in the mix of conditions accounted for 29% to 43% of the gap bet
 
 @fig-study1-allmodels shows, for the Müller-Lyer illusion, how each parameter of each model varied with task difficulty and illusion strength.
 
-![Parameters of the seven models as a function of illusion strength and task difficulty, for the Müller-Lyer illusion](figures/study1_allmodels.png){#fig-study1-allmodels apa-twocolumn="true" apa-note="Each panel is the surface of one parameter of one model, over illusion strength (horizontal axis, negative when congruent and positive when incongruent, with a dashed line at no illusion) and the objective difference between the targets (vertical axis, larger when the discrimination is easier). The rows are the components of Figure 1, with the two accumulators of the race models in separate rows: the rate of the correct accumulator is the evidence rate towards the correct response, and that of the error accumulator the rate towards the error. The DDM has a single drift rate, the balance of the evidence for the two responses, which is in the first row, with its variability in the third. A grey cell is a component that the model does not estimate. The scales of the parameters cannot be compared, so every panel has its own colour scale, from its lowest value (blue) through yellow to its highest (red), which are written at its top. The colours thus show the shape of an effect and the numbers its size. The thin lines mark every sixth of the range of the panel. The drift rate of the DDM is positive when towards the correct response, and its starting point runs from 0 at the error boundary to 1 at the correct boundary. The fits of LNR-6, RDM-5 and the LBA did not converge on this illusion (Figure 2, panel A), and their surfaces mix separate posterior modes."}
-
-<!-- The note of the figure above names Figures 1 and 2 in plain text: a cross-reference inside a note is not resolved. Update the numbers if the figures are reordered. -->
+```{r}
+#| label: fig-study1-allmodels
+#| out-width: 100%
+#| apa-twocolumn: true
+#| fig-cap: >-
+#|   Parameters of the seven models as a function of illusion strength and task difficulty, for the Müller-Lyer illusion.
+#|   Each panel is the surface of one parameter of one model, over illusion strength (horizontal axis, negative when congruent and positive when incongruent, with a dashed line at no illusion) and the objective difference between the targets (vertical axis, larger when the discrimination is easier).
+#|   The rows are the components of @fig-study1-models, with the two accumulators of the race models in separate rows: the rate of the correct accumulator is the evidence rate towards the correct response, and that of the error accumulator the rate towards the error.
+#|   The DDM has a single drift rate, the balance of the evidence for the two responses, which is in the first row, with its variability in the third.
+#|   A grey cell is a component that the model does not estimate.
+#|   The scales of the parameters cannot be compared, so every panel has its own colour scale, from its lowest value (blue) through yellow to its highest (red), which are written at its top.
+#|   The colours thus show the shape of an effect and the numbers its size.
+#|   The thin lines mark every sixth of the range of the panel.
+#|   The drift rate of the DDM is positive when towards the correct response, and its starting point runs from 0 at the error boundary to 1 at the correct boundary.
+#|   The fits of LNR-6, RDM-5 and the LBA did not converge on this illusion (@fig-study1-comparison, panel A), and their surfaces mix separate posterior modes.
+knitr::include_graphics("figures/study1_allmodels.png")
+```
 
 <!-- In this figure, in the next and in the text, two parameters of the DDM are turned around from how the fits store them, for the reader. The fits code an error as the upper boundary, so their drift is negative when towards the correct response, and their bias is the distance of the starting point from the correct boundary (0.8 = near the error boundary). The figures plot minus the drift and 1 minus the bias. analysis/2_modelcomparison.qmd keeps the fits' own coding everywhere but in the paper's figures (plot_all_models() there, and plot_approximation() in analysis/3_linearmodels.qmd for the DDM-5 figure). -->
 
@@ -341,7 +392,22 @@ The boundary separation hardly changed in DDM-4, but narrowed by about a third i
 
 We then looked more closely at DDM-5, the best-predicting of the three models that converged on every illusion (@fig-study1-ddm5, solid lines; the dashed lines are the linear approximation of Study 2).
 
-![Predictions and parameters of DDM-5 as a function of illusion strength and task difficulty, and their linear approximation](figures/study2_approximation.png){#fig-study1-ddm5 apa-twocolumn="true" apa-note="Each line is one of nine levels of task difficulty, from the smallest objective difference between the targets (hardest, red) to the largest (easiest, green). Illusion strength is in the units of each illusion: negative when congruent, positive when incongruent. The first two rows (Observable Outcomes) are the error rate and the median response time of correct responses that the model predicts (not drawn where the error rate exceeds 90%), and the five others (Model Parameters) the parameters that produce them. The drift rate is positive when towards the correct response (dotted line: no drift). The starting point is a proportion of the boundary separation, from 0 at the error boundary to 1 at the correct boundary (dotted line: half-way). Each column covers the reliable predictor space of its illusion (see Methods). Solid lines are DDM-5 with smooth effects of the two manipulations (Study 1), dashed lines the linear-approximation model of Study 2 at the same stimuli, both at the population level. The linear model takes the objective difference as log(1 + d) for the Müller-Lyer and Vertical-Horizontal illusions and as its square root for the Ebbinghaus illusion, and illusion strength as its absolute value and its direction, so each of its curves has one segment per direction, the two meeting at no illusion, and is drawn over the range of stimuli it was fitted on."}
+```{r}
+#| label: fig-study1-ddm5
+#| out-width: 100%
+#| apa-twocolumn: true
+#| fig-cap: >-
+#|   Predictions and parameters of DDM-5 as a function of illusion strength and task difficulty, and their linear approximation.
+#|   Each line is one of nine levels of task difficulty, from the smallest objective difference between the targets (hardest, red) to the largest (easiest, green).
+#|   Illusion strength is in the units of each illusion: negative when congruent, positive when incongruent.
+#|   The first two rows (Observable Outcomes) are the error rate and the median response time of correct responses that the model predicts (not drawn where the error rate exceeds 90%), and the five others (Model Parameters) the parameters that produce them.
+#|   The drift rate is positive when towards the correct response (dotted line: no drift).
+#|   The starting point is a proportion of the boundary separation, from 0 at the error boundary to 1 at the correct boundary (dotted line: half-way).
+#|   Each column covers the reliable predictor space of its illusion (see Methods).
+#|   Solid lines are DDM-5 with smooth effects of the two manipulations (Study 1), dashed lines the linear-approximation model of Study 2 at the same stimuli, both at the population level.
+#|   The linear model takes the objective difference as log(1 + d) for the Müller-Lyer and Vertical-Horizontal illusions and as its square root for the Ebbinghaus illusion, and illusion strength as its absolute value and its direction, so each of its curves has one segment per direction, the two meeting at no illusion, and is drawn over the range of stimuli it was fitted on.
+knitr::include_graphics("figures/study2_approximation.png")
+```
 
 <!-- The dashed curves are the full fits of the linear model with the coding retained for each illusion: log(1 + d) with |strength| on Muller-Lyer and VH, sqrt(d) with |strength| on Ebbinghaus (since 2026-12-19; log(1 + d) on all three from 2026-12-16, the untransformed model before; analysis/3_linearmodels.qmd, "The Codings Compared", and analysis/server/AGENT.md 6.19). The linear model is predicted at the centre of each study's ISI window. -->
 

@@ -8,7 +8,7 @@
 #   ./hpc install [pkg...]      build the project R library on a compute node
 #                               (naming a pkg force-reinstalls it, e.g. 'cogmod')
 #   ./hpc install-stanli        fetch, check and build stanli (IGC_STANLI_VERSION,
-#                               default 0.31.0) into this account's cogmod_stanli/
+#                               default 0.47.0) into this account's cogmod_stanli/
 #   ./hpc precompile            pre-build the CmdStan precompiled header
 #   ./hpc models                list the models defined in models.R
 #   ./hpc fit <model|all> [..]  one array job per model (extra args -> sbatch)
@@ -72,25 +72,24 @@ MODELS_DIR="${IGC_MODELS_DIR:-${USERS_DIR}/models}"
 # stanli instead of cmdstanr. Its shards have the production names, so they go
 # to models_stanli/ unless IGC_MODELS_DIR says otherwise, and its jobs and logs
 # are igc_fit_<model>_stanli. Every command takes it: IGC_BACKEND=stanli ./hpc
-# ls / combine / progress. stanli is 0.25.0 (2026-10-31, AGENT.md 6.10), in a
-# library of its own, cogmod_stanli/R_libs_0.25.0, on the release's runtime in
-# cogmod_stanli/runtime_v0.25.0, which every stanli job gets as STANLI_RUNTIME.
-# That runtime lives outside ~/.cache/R/stanli because stanli_install()
-# deletes every other release's runtime from the cache (6.6). A new release
-# goes in its own two directories the same way, and is never fetched with
-# stanli_install(). fit_model.R and combine_model.R refuse to mix shards of
-# two stanli versions.
+# ls / combine / progress. stanli is 0.47.0 (2026-12-31, AGENT.md 6.20), in a
+# library of its own, cogmod_stanli/R_libs_0.47.0. From 0.45.0 on the runtime
+# is compiled into the package, so there is no runtime file and STANLI_RUNTIME
+# stays empty. 0.25.0 and 0.31.0 keep theirs in cogmod_stanli/runtime_v<v>: a
+# run on one of them sets both IGC_STANLI_LIB and IGC_STANLI_RUNTIME. A new
+# release goes in its own library the same way. fit_model.R and
+# combine_model.R refuse to mix shards of two stanli versions.
 BACKEND="${IGC_BACKEND:-cmdstanr}"
 BACKEND_SUFFIX=""
 if [ "$BACKEND" = stanli ]; then
   MODELS_DIR="${IGC_MODELS_DIR:-${USERS_DIR}/models_stanli}"
   BACKEND_SUFFIX="_stanli"
 fi
-STANLI_LIB="${IGC_STANLI_LIB:-/mnt/lustre/users/${HPC_GROUP}/${HPC_USER}/cogmod_stanli/R_libs_0.25.0}"
-STANLI_RUNTIME="${IGC_STANLI_RUNTIME:-/mnt/lustre/users/${HPC_GROUP}/${HPC_USER}/cogmod_stanli/runtime_v0.25.0/libstanli.so}"
+STANLI_LIB="${IGC_STANLI_LIB:-/mnt/lustre/users/${HPC_GROUP}/${HPC_USER}/cogmod_stanli/R_libs_0.47.0}"
+STANLI_RUNTIME="${IGC_STANLI_RUNTIME:-}"
 # Where `./hpc install-stanli` builds a release: STANLI_HOME/R_libs_<version>
 # and STANLI_HOME/runtime_v<version>, which IGC_STANLI_LIB and
-# IGC_STANLI_RUNTIME then point at. Every account builds its own: another
+# IGC_STANLI_RUNTIME (before 0.45.0) then point at. Every account builds its own: another
 # account's home cannot be read.
 STANLI_HOME="${IGC_STANLI_HOME:-/mnt/lustre/users/${HPC_GROUP}/${HPC_USER}/cogmod_stanli}"
 MAIL_USER="${IGC_MAIL_USER:-${HPC_USER}@sussex.ac.uk}"
@@ -217,10 +216,16 @@ cmd_push() {
   # still submittable, and a stale make.slurm that fits the wrong thing for two
   # days is an expensive way to find that out. Only top-level *.R / *.slurm are
   # touched; models/, tests/ and the logs are left alone.
+  # Through a staging directory: tar deletes an existing file before it writes
+  # the new one, so unpacking over the live scripts on a full disk loses them
+  # (2026-12-31, Lustre out of inodes: all 16 were gone after a push). They are
+  # only replaced, by renames, once every file has arrived.
   tar -C "$tmp" -cf - "${names[@]}" | remote "
-    mkdir -p '${USERS_DIR}' &&
-    tar -C '${USERS_DIR}' -xf - &&
-    chmod +x '${USERS_DIR}'/*.slurm 2>/dev/null
+    st='${USERS_DIR}/.push_staging'
+    mkdir -p '${USERS_DIR}' && rm -rf \"\$st\" && mkdir \"\$st\" &&
+      tar -C \"\$st\" -xf - && [ \"\$(ls \"\$st\" | wc -l)\" -eq ${#names[@]} ] ||
+      { echo '  !! push failed: the scripts on the cluster are unchanged' >&2; rm -rf \"\$st\"; exit 1; }
+    chmod +x \"\$st\"/*.slurm && mv -f \"\$st\"/* '${USERS_DIR}/' && rmdir \"\$st\" || exit 1
     cd '${USERS_DIR}' || exit 1
     for f in *.R *.slurm; do
       [ -e \"\$f\" ] || continue
@@ -257,45 +262,61 @@ cmd_install() {
     '"
 }
 
-# stanli for IGC_BACKEND=stanli, into this account's own STANLI_HOME, the way
-# 0.25.0 and 0.31.0 were installed on dmm56 (AGENT.md 6.10, 6.14): the
-# release's source and linux runtime are fetched from GitHub on the login node
-# and checked against the sha256 recorded here, then install_stanli.slurm
-# builds stanli on a compute node with the fits' R module and checks it. It
-# refuses to touch a version already installed: a running fit has that
-# runtime loaded. nutpieR (IGC_SAMPLER=nutpie) is not built.
+# stanli for IGC_BACKEND=stanli, into this account's own STANLI_HOME: the
+# source is fetched on the login node and checked against the sha256 recorded
+# here, then install_stanli.slurm builds it on a compute node with the fits' R
+# module and checks it. It refuses to touch a version already installed: a
+# running fit has that library loaded. nutpieR (IGC_SAMPLER=nutpie) is not
+# built. Up to 0.44 the release's own Linux runtime is fetched too
+# (AGENT.md 6.10, 6.14). From 0.45.0 the runtime is part of the package, and
+# only the r-universe source carries it (GitHub's stanli_<v>.tar.gz is the
+# bridge alone), so that is what is built (6.20). r-universe serves the current
+# release only: src_<v>/ keeps the file for a rebuild.
 cmd_install_stanli() {
   require_link
-  local v="${IGC_STANLI_VERSION:-0.31.0}" sum_src sum_rt
+  local v="${IGC_STANLI_VERSION:-0.47.0}" sum_src sum_rt="" url
   case "$v" in
     0.31.0)
+      url="https://github.com/seantalts/stanli/releases/download/v${v}"
       sum_src=4cc3b227d0fe660fd16a3786040d33ad98fa088d0ff8963817dbc86f491c79f1
       sum_rt=030293579d74d42e43ce3a2cb4270e1533b61848dd4aad2598764e263d9817d2 ;;
+    0.47.0)
+      url="https://seantalts.r-universe.dev/src/contrib"
+      sum_src=ea7e2a690a760758ac64db8f561c80c1be322d635548418f33cc3eafc6ee7d7c ;;
     *) die "no sha256 recorded for stanli ${v}: add them to cmd_install_stanli" ;;
   esac
-  local d="$STANLI_HOME" url="https://github.com/seantalts/stanli/releases/download/v${v}"
-  info "stanli ${v} into ${d}/R_libs_${v}, runtime in ${d}/runtime_v${v}"
+  local d="$STANLI_HOME" files="stanli_${v}.tar.gz"
+  [ -z "$sum_rt" ] || files="$files stanli-runtime-linux-x86_64.tar.gz"
+  info "stanli ${v} into ${d}/R_libs_${v}${sum_rt:+, runtime in ${d}/runtime_v${v}}"
   remote "set -e
     if [ -e '${d}/R_libs_${v}/stanli/DESCRIPTION' ]; then
       echo '  refusing: stanli ${v} is already installed in ${d}/R_libs_${v}' >&2; exit 1
     fi
     [ -e '${USERS_DIR}/install_stanli.slurm' ] || { echo '  run ./hpc push first' >&2; exit 1; }
-    mkdir -p '${d}/src_${v}' '${d}/runtime_v${v}' '${d}/R_libs_${v}' '${SCRATCH_DIR}'
+    mkdir -p '${d}/src_${v}' '${d}/R_libs_${v}' '${SCRATCH_DIR}'
     cd '${d}/src_${v}'
-    for f in stanli_${v}.tar.gz stanli-runtime-linux-x86_64.tar.gz; do
+    for f in ${files}; do
       [ -s \"\$f\" ] || curl -fsSL -o \"\$f\" '${url}/'\"\$f\"
     done
-    printf '%s  %s\n' ${sum_src} stanli_${v}.tar.gz ${sum_rt} stanli-runtime-linux-x86_64.tar.gz > SHA256SUMS
+    echo '${sum_src}  stanli_${v}.tar.gz' > SHA256SUMS
+    [ -z '${sum_rt}' ] || echo '${sum_rt}  stanli-runtime-linux-x86_64.tar.gz' >> SHA256SUMS
     sha256sum -c SHA256SUMS
-    [ -e '${d}/runtime_v${v}/libstanli.so' ] || tar -xzf stanli-runtime-linux-x86_64.tar.gz -C '${d}/runtime_v${v}'
-    [ -e '${d}/runtime_v${v}/libstanli.so' ] || { echo '  no libstanli.so in the runtime tarball' >&2; exit 1; }
-    for v2 in CFLAGS CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS; do echo \"\$v2 = -O2 -march=x86-64-v3\"; done > '${d}/Makevars_${v}.portable'
+    if [ -n '${sum_rt}' ]; then
+      mkdir -p '${d}/runtime_v${v}'
+      [ -e '${d}/runtime_v${v}/libstanli.so' ] || tar -xzf stanli-runtime-linux-x86_64.tar.gz -C '${d}/runtime_v${v}'
+      [ -e '${d}/runtime_v${v}/libstanli.so' ] || { echo '  no libstanli.so in the runtime tarball' >&2; exit 1; }
+    fi
+    for v2 in CFLAGS CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS CXX20FLAGS; do echo \"\$v2 = -O2 -march=x86-64-v3\"; done > '${d}/Makevars_${v}.portable'
     cd '${USERS_DIR}' && srun \
-      --partition='${IGC_INSTALL_PARTITION:-short}' --time=01:00:00 \
-      --cpus-per-task=4 --mem=16G --job-name=igc_stanli_install \
+      --partition='${IGC_INSTALL_PARTITION:-short}' --time=02:00:00 \
+      --cpus-per-task=16 --mem=48G --job-name=igc_stanli_install \
       --export=ALL,IGC_STANLI_HOME='${d}',IGC_STANLI_VERSION='${v}',IGC_R_MODULE='${R_MODULE}',IGC_EB_MODULES='${EB_MODULES}',IGC_R_LIBS='${R_LIBS_DIR}',IGC_R_LIBS_USER='${R_LIBS_USER_DIR}' \
       bash install_stanli.slurm"
-  info "then, for this version: IGC_STANLI_LIB=${d}/R_libs_${v} IGC_STANLI_RUNTIME=${d}/runtime_v${v}/libstanli.so"
+  if [ -n "$sum_rt" ]; then
+    info "then, for this version: IGC_STANLI_LIB=${d}/R_libs_${v} IGC_STANLI_RUNTIME=${d}/runtime_v${v}/libstanli.so"
+  else
+    info "then, for this version: IGC_STANLI_LIB=${d}/R_libs_${v}"
+  fi
 }
 
 cmd_precompile() {
