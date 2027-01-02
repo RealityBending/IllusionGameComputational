@@ -211,26 +211,28 @@ Study 2 extracts individual-level indices from the random effects of the model r
 
 The data, the code and a report of every analysis, with additional technical details, are available at <https://github.com/RealityBending/IllusionGameComputational>, and are referred to below as the Supplementary Materials.
 
-<!-- ====== END OF THE REVIEWED SECTION: BELOW CAN BE EDITED DIRECTLY ========= -->
 
 
 # Study 1: Comparing Evidence Accumulation Models
 
 Many evidence accumulation models exist, and it is not known in advance which of them describes a new task best, nor whether its parameters can be estimated reliably.
-[TODO: add a sentence about an example when parameters can't be estimated reliably to connect to the previous sentence]
+For instance, while estimating parameters related to variability of other components - like accumulation rate and of the starting point - is mathematically possible and theoretically relevant, they are in practice often estimated with large uncertainty [@boehm2018estimating], and leaving them out can improve the estimation of the other parameters [@lerche2016model].
 The choice of a model also matters for the interpretation of its parameters.
 Some models describe a single accumulation process between two boundaries, others a race between one accumulator per response, and variants that estimate additional parameters are available with uncertain benefits.
-The same effect of a manipulation can therefore be attributed to different components of the decision process depending on the model, and even on the version of a model, as an additional parameter can absorb part of an effect that would otherwise appear on another.
-[TODO: revise that last sentence. Be more specific about an example, e.g., how adding a non-decision time parameter in a DDM can absorb effects that would otherwise appear on the drift rate.]
+The same effect of a manipulation can therefore be attributed to different components of the decision process depending on the model, on its version, and on which of its parameters are free to vary.
+For instance, a manipulation that only delays responses (e.g., by slowing the encoding of the stimulus) would appear in the non-decision time of a diffusion model, i.e., the part of the RT that is not spent accumulating evidence.
+But if the non-decision time is held constant across conditions, however, the same delay would instead be attributed to evidence that accumulates more slowly towards boundaries set further apart, and misread as weaker evidence and a more cautious response.
+Similarly, errors that are slower than correct responses can be explained by an accumulation rate that varies from trial to trial [@ratcliff2008diffusion], but a model without this variability has to account for them with another parameter, such as its starting point. Comprehensively comparing various models is thus critical for any task to avoid drawing unfounded and misleading conclusions.
 
-Study 1 compares seven of these models on the three illusions, and asks three questions: which models can be estimated on these data, which predict them best, and which of their parameters the two manipulations (task difficulty and illusion strength) act on (and whether this is consistent across models and illusions).
-Importantly, rather than assigning each manipulation to one parameter in advance, and thus baking strong assumptions into the model structure, we let every estimated parameter of every model vary with both (in a non-linear fashion), so that where their effects fall is tested rather than assumed.
+
 
 Comparisons of this kind have long been difficult in practice, as models of different families tended to be fitted with different software, each with its own estimation method and its own way of specifying how the parameters depend on the conditions.
 They have become easier with software that gives a common interface to a wide range of these models, such as *EMC2* [@stevenson2026bayesian] and *cogmod* [@makowski2026cogmod] in R, and *SequentialSamplingModels.jl* [@fernandez2025sequential] in Julia.
-We used *cogmod*, which adds these models to *brms* [@burkner2017brms] as response distributions of its multilevel regression models: every model is then specified and estimated in the same way, any of its parameters can be expressed with a regression formula, and models can be statistically compared using Bayesian LOO cross-validation. [TODO: refine that last part of the sentence]
+We used *cogmod*, which adds these models to *brms* [@burkner2017brms] as response distributions of its multilevel regression models: every model is then specified and estimated in the same way, any of its parameters can be expressed with a regression formula, and, since every model gives a likelihood to the same observations (the response and the RT of each trial), their predictive performance can be compared directly, by approximate leave-one-out cross-validation [@vehtari2017practical].
 <!-- The "To our knowledge" sentence below rests on a limited search (2026-12-30) and is the authors' to confirm before submission. Scale alone is not new: von Krause, Radev and Voss (2022, Nature Human Behaviour) fitted a DDM to over a million participants, but one model only. Comparisons across families exist on smaller data (Ratcliff and Smith, 2004; Donkin et al., 2011; Tillman et al., 2020; Dutilh et al., 2019, where each team chose its own model). Dao et al. (2023, arXiv 2302.10389; skimmed 2026-12-30, not read in full) does not seem to contradict it: two families only (LBA and DDM), on three existing data sets, the largest with about 1,070 participants and 120 to 150 trials each, and with regressors on selected parameters. Of these, only Tillman et al. is in bibliography.bib. -->
-To our knowledge, this many evidence accumulation models have not been systematically compared on a sample of this size before, nor with every one of their estimated parameters free to vary with two continuous manipulations.
+
+Study 1 compares seven of these models on the three illusions, and asks three questions: which models can be estimated on these data, which predict them best, and which of their parameters the two manipulations (task difficulty and illusion strength) act on (and whether this is consistent across models and illusions).
+Importantly, rather than assigning each manipulation to one parameter in advance, and thus baking strong assumptions into the model structure, we let every estimated parameter of every model vary with both (in a non-linear fashion), so that where their effects fall is tested rather than assumed. To our knowledge, this many evidence accumulation models have not been systematically compared on a sample of this size before, nor with every one of their estimated parameters free to vary with two continuous manipulations, so the resulting insights bear relevance beyond the field of illusions to decision-making research more broadly.
 
 
 ## Methods
@@ -238,14 +240,14 @@ To our knowledge, this many evidence accumulation models have not been systemati
 ### Data
 
 The data come from the seven open-access studies run by our lab that used the Illusion Game with the Müller-Lyer, Vertical-Horizontal and Ebbinghaus illusions, with about 2,200 participants, totalling nearly one million trials (about 160 trials per participant and illusion).
-We removed invalid trials (RTs > 6 s), and blocks in which a third or more of the congruent trials were errors (2.07% of the trials), indicating guessing or of reversed responding (see the supplementary materials for the details of the exclusions).
+We removed invalid trials (RTs > 6 s), and blocks in which a third or more of the congruent trials were errors (2.07% of the trials), indicating guessing or reversed responding (see the supplementary materials for the details of the exclusions).
 
 <!-- Consider: table of the seven datasets (N per study: Validation 256, EEG 100, Reliability 500, International 44, Suggestibility 778, Phenomenological Control 499, Self-Association 43), with each study's procedure (blocks, trials per illusion, ranges of difficulty and strength). As a figure made in analysis/0_preprocessing.qmd, like the other tables. -->
 
 ### Models
 
 All the models compared here share one core mechanism (@fig-study1-models): after stimulus onset, evidence is assumed to accumulate over time until it reaches a boundary, at which point the response is given.
-An additional portion is added to the RT, the non-decision time, is assumed to capture the time spent encoding the stimulus and executing the key press.
+An additional portion of the RT, the non-decision time, is assumed to capture the time spent encoding the stimulus and executing the key press.
 The parameters of these models stand for separate components of the decision: how fast evidence accumulates (the drift rate), how much evidence a response requires (the boundary), whether one response is favoured before any evidence comes in (the starting point), and how much these vary between trials.
 
 ```{r}
@@ -258,7 +260,6 @@ The parameters of these models stand for separate components of the decision: ho
 #|   After the non-decision time, evidence accumulates (noisily in diffusion models, linearly in ballistic models) until it reaches a boundary, which gives the response and the response time.
 #|   The correct response is in green and the error in red, and they correspond to two boundaries in diffusion models (A), and two accumulators in race models (B).
 #|   C: the parameters of each model.
-#|   A coloured cell is a parameter that is estimated and free to vary with task difficulty and illusion strength, a cell marked as fixed one that is set to a constant, and a dash a component that the model does not have.
 #|   Race models have one evidence rate per accumulator.
 #|   In the LNR, the rate and its variability are the location and the scale of the lognormal finishing times, from which the boundary cannot be told apart.
 #|   In the LBA, the rate variability of the correct accumulator is fixed, which sets the scale of the model.
@@ -266,21 +267,24 @@ knitr::include_graphics("figures/study1_models.png")
 ```
 
 Two of the models were drift diffusion models [DDM, @ratcliff1978theory], in which a single accumulator drifts between two boundaries, one for the correct response and one for the error.
-DDM-4 has four parameters (the drift rate, the boundary separation, the starting point and the non-decision time), to which DDM-5 adds the variability of the drift rate from trial to trial [@ratcliff2002estimating].
+DDM-4 is the typical four-parameter version (the drift rate, the boundary separation, the starting point and the non-decision time), to which DDM-5 adds the variability of the drift rate from trial to trial [@ratcliff2002estimating].
 The variabilities of the starting point and of the non-decision time, which complete the full DDM, were fixed at zero, as estimating them was computationally out of reach with this amount of data.
+
+<!-- ====== END OF THE REVIEWED SECTION: BELOW CAN BE EDITED DIRECTLY ========= -->
 
 The five others were race models, with one accumulator per response, the first to reach its boundary giving the response and the RT.
 In the racing diffusion model [RDM, @tillman2020sequential], each accumulator is a noisy diffusion process with its own drift rate.
 In the linear ballistic accumulator [LBA, @brown2008simplest], each rises in a straight line, at a rate and from a starting point that vary from trial to trial.
-The lognormal race [LNR, @rouder2015lognormal] does not describe the accumulation itself, only the finishing time of each accumulator, which follows a lognormal distribution with its own location and scale.
-RDM-5 and LNR-6 add to the RDM and the LNR a starting point that varies from trial to trial, over a range that is estimated (the start-point range), as in the LBA.
+The lognormal race [LNR, @rouder2015lognormal] does not describe the accumulation itself, only the finishing time of each accumulator, which follows a lognormal distribution with its own location and scale. [TODO: actually I think the LNR is technically an LBA with some parameter fixed + a lognormal variability of the drift rate is that correct?]
+RDM-5 and LNR-6 add to the RDM and the LNR a starting point variability parameter, similarly to the LBA.
+
 
 ### Effects of the Stimulus
 
-Every estimated parameter of every model (@fig-study1-models, panel C) was given the same flexible dependence on the stimulus: a smooth surface over task difficulty (the objective difference between the targets) and illusion strength (negative when congruent, positive when incongruent), estimated from the data with tensor-product smooths [@wood2017generalized], plus a random intercept per participant.
-Every model also included an outlier process, whose proportion varied between participants, to absorb contaminant responses.
+Every estimated parameter of every model (@fig-study1-models, panel C) was given the same flexible dependence on the stimulus: a smooth surface over task difficulty (the objective difference between the targets) and illusion strength (negative when congruent, positive when incongruent), estimated from the data with tensor-product smooths [@wood2017generalized], plus a random intercept per participant. [TODO: mention here that it is effectively a Generalized Additive Model (GAM) and say a few words about that? Also perhaps mention that the goal here was estimating the popualtion-level patterns. Inter-individual variability was the goal of the next study, which is addressed separately because it is not as easy to combine that with the current modeling approach (ie random effects to remain interpretable and estimable require some simplifications)]
+Every model also included an outlier component, whose proportion varied between participants, to absorb contaminant responses (early presses).
 
-The models were fitted to every trial, but their results are shown, here and in Study 2, over a *reliable predictor space*, which leaves out the most extreme stimuli (4% to 5% of the trials), as only the first of the seven studies had presented them.
+The models were fitted to every trial, but their results are shown, here and in Study 2, over a *reliable predictor space*, which leaves out the most extreme stimuli (4% to 5% of the trials), which only the one study included.
 
 ### Estimation
 
@@ -338,10 +342,6 @@ It concerned the three models with a free start-point range, LNR-6, RDM-5 and th
 In the second, the sampler failed to adapt to the posterior during warmup, which happened to LNR and LNR-6 on the Ebbinghaus illusion, and persisted when they were fitted again.
 The supplementary materials describe each of these failures.
 
-<!-- TODO: report the participants whose own parameters still do not mix after the longer refits, even in the models that converge (DDM-4, DDM-5, LNR). No one is excluded for this, as no a priori rule picks them out. They share a profile: fast, very consistent RTs, more errors than usual, and errors no slower than correct responses. The models have two equally good explanations for them, a later non-decision time or a lower one with a different boundary or outlier rate, and cannot choose between the two. List and plots in analysis/2_modelcomparison.qmd (Convergence). Evidence in analysis/server/AGENT.md 4.10 A. -->
-
-<!-- Note (2026-11-24): the list of participants who do not mix (analysis/server/poorly_mixing_participants.csv) comes from the fits before the 2026-10-13 refit. Re-run analysis/server/mixing_participants.R on the combined fits of Study 1 before reporting it. -->
-
 ### Predictive Performance
 
 All the models reproduced the overall distributions of correct and error RTs closely (@fig-study1-comparison, panel B), so that they differed mostly in how well they captured the effects of the conditions.
@@ -360,7 +360,7 @@ This difference in the mix of conditions accounted for 29% to 43% of the gap bet
 
 ### Effects of the Conditions on the Parameters
 
-@fig-study1-allmodels shows, for the Müller-Lyer illusion, how each parameter of each model varied with task difficulty and illusion strength.
+@fig-study1-allmodels shows, for the Müller-Lyer illusion, how each parameter of each model varied with task difficulty and illusion strength (see the supplementary materials for the two other illusions).
 
 ```{r}
 #| label: fig-study1-allmodels
@@ -381,8 +381,6 @@ knitr::include_graphics("figures/study1_allmodels.png")
 ```
 
 <!-- In this figure, in the next and in the text, two parameters of the DDM are turned around from how the fits store them, for the reader. The fits code an error as the upper boundary, so their drift is negative when towards the correct response, and their bias is the distance of the starting point from the correct boundary (0.8 = near the error boundary). The figures plot minus the drift and 1 minus the bias. analysis/2_modelcomparison.qmd keeps the fits' own coding everywhere but in the paper's figures (plot_all_models() there, and plot_approximation() in analysis/3_linearmodels.qmd for the DDM-5 figure). -->
-
-<!-- TODO: the same figure for the Vertical-Horizontal and Ebbinghaus illusions, as supplementary figures (plot_all_models(preds, illusion) in analysis/2_modelcomparison.qmd). -->
 
 In no model was each manipulation confined to a parameter of its own.
 The evidence rates changed along a diagonal in every model, a larger objective difference offsetting a stronger illusion.
@@ -430,8 +428,8 @@ In DDM-4, which has no drift variability, the starting point instead followed th
 Depending on the model and the illusion, a chain took 1.7 to 8.2 days on average, on eight threads (@fig-study1-comparison).
 DDM-5 was among the cheapest models (1.9 to 3.1 days per chain), and RDM-5 the most expensive (4.9 to 8.2 days).
 Together, the 21 fits took about 5,350 days of computation, about 15 years, on a single core.
-<!-- The single-core figure assumes that within-chain threading scales linearly, close to what was measured (analysis/server/AGENT.md 4.4.1). Numbers from the table under the comparison figure in analysis/2_modelcomparison.qmd ("Figures for the Paper"). -->
-<!-- TODO: say what made this tractable (within-chain parallelism on a cluster, the cogmod likelihoods). -->
+This was tractable because the eight chains of a fit could run in parallel, each with its likelihood computed over eight threads, which brought the average fit from more than eight months on a single core down to a few days.
+<!-- The single-core figure assumes that within-chain threading scales linearly, close to what was measured (analysis/server/AGENT.md 4.4.1). The average fit: 5,350 days / 21 = 255 days. Numbers from the table under the comparison figure in analysis/2_modelcomparison.qmd ("Figures for the Paper"). -->
 
 ## Discussion
 
